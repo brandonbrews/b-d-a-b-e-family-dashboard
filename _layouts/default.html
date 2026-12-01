@@ -100,8 +100,10 @@
             {% endif %}
             {% if site.show_reading %}
             <a href="{{ '/reading/' | relative_url }}">📚 Reading</a>
+            {% endif %}
+            {% if site.show_play %}
             <a href="{{ site.baseurl }}/play/">🎲 Play</a>
-{% endif %}
+            {% endif %}
         </div>
     </nav>
 
