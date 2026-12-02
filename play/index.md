@@ -61,10 +61,13 @@ permalink: /play/
 .hcard:active{background:var(--c);color:#111}
 .hcard h3{margin:0;font-size:34px;display:flex;align-items:center;gap:12px}
 .hcard .n{margin-left:auto;font-size:20px;font-weight:600;opacity:.85}
-.mos{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.mos .m{background:#fff;color:#111;border-radius:12px;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden}
+.mos{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.mc{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mc span{font-size:19px;line-height:1.2;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mos .m{background:#fff;color:#111;border-radius:12px;aspect-ratio:5/4;display:grid;place-items:center;overflow:hidden}
+.mos .m:has(.ph){background:color-mix(in srgb,var(--c) 28%,#fff)}
 .mos .m img{width:100%;height:100%;object-fit:contain}
-.mos .ph{font-size:48px}
+.mos .ph{font-size:96px}
 .hcard p{margin:0;font-size:20px;line-height:1.35;opacity:.9}
 </style>
 
@@ -256,7 +259,7 @@ const CATS = {
              { key: "players", label: "Players", opts: [["2", "2"], ["3", "3"], ["4", "4"], ["5", "5 or more"]] },
              { key: "time", label: "Time", opts: [["Quick", "Quick (30 min or less)"], ["Medium", "Medium"], ["Long", "Long (over an hour)"]] },
              { key: "type", label: "Kind", opts: uniq(it, "type") }] },
-  indoors: { noun: "ideas", label: "Indoors", emoji: "🏠", color: "#8E5BD9", items: IN, load: async () => IN,
+  indoors: { noun: "ideas", label: "Indoors", emoji: "🛋️", color: "#8E5BD9", items: IN, load: async () => IN,
            filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] },
   out:   { noun: "ideas", label: "Outdoors", emoji: "🌳", color: "var(--green)", items: OUT, load: async () => OUT,
            filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] }
@@ -336,8 +339,7 @@ function renderHome() {
     const sm = c.sample || [];
     wrap.append(h("button", { class: "hcard", style: `--c:${c.color}`, onclick: () => show(id) },
       h("h3", {}, h("span", {}, c.emoji), c.label, h("span", { class: "n" }, c.items ? `${c.items.length} ${c.noun}` : "Loading…")),
-      h("div", { class: "mos" }, sm.map(it => mkImg(it.thumbs, it.emoji, "m"))),
-      h("p", {}, sm.map(it => it.title).join(", "))));
+      h("div", { class: "mos" }, sm.map(it => h("div", { class: "mc" }, mkImg(it.thumbs, it.emoji, "m"), h("span", {}, it.title))))));
   });
   body.append(wrap);
 }
@@ -346,6 +348,7 @@ function show(id) {
   credit(id === "games");
   state.cat = id; history.replaceState(null, "", "#" + id);
   renderSub(); renderFilters(); renderGrid();
+  $("#filters").style.display = $("#filters").children.length ? "" : "none";
 }
 
 /* ---------- Detail card ---------- */
