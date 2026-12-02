@@ -54,14 +54,26 @@ permalink: /play/
 .x{position:absolute;top:12px;right:12px;width:64px;height:64px;border-radius:50%;border:0;font-size:30px;cursor:pointer;background:#fff;color:#111;z-index:3}
 @media(max-width:800px){.card{grid-template-columns:1fr}.sub button{font-size:20px;min-height:64px}}
 @media(prefers-reduced-motion:no-preference){.tile{transition:transform .08s}}
+.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:18px}
+.hcard{background:var(--ink);border:3px solid var(--c);border-radius:22px;padding:18px;color:#fff;text-align:left;cursor:pointer;
+  font-family:inherit;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:12px;min-height:340px}
+.hcard:active{background:var(--c);color:#111}
+.hcard h3{margin:0;font-size:34px;display:flex;align-items:center;gap:12px}
+.hcard .n{margin-left:auto;font-size:20px;font-weight:600;opacity:.85}
+.mos{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mos .m{background:#fff;color:#111;border-radius:12px;aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
+.mos .m img{width:100%;height:100%;object-fit:contain}
+.mos .ph{font-size:48px}
+.hcard p{margin:0;font-size:20px;line-height:1.35;opacity:.9}
 </style>
- 
+
 <div class="play">
   <nav class="sub" id="sub" aria-label="Play menu"></nav>
   <div class="filters" id="filters"></div>
-  <div class="bar"><button class="pickbtn" id="rand">🎲 Pick one for me</button><span class="count" id="count"></span></div>
+  <div class="bar" id="bar"><button class="pickbtn" id="rand">🎲 Pick one for me</button><span class="count" id="count"></span></div>
   <div id="body"></div>
 </div>
+
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="card">
     <button class="x" id="mx" aria-label="Close">✕</button>
@@ -74,15 +86,20 @@ permalink: /play/
     </div>
   </div>
 </div>
+
 <script>
   const BASE = "{{ site.baseurl }}";
   const LEGO_CSV = "{{ site.play_lego_csv }}";   // optional: published-to-web CSV URL of the "Lego Sets" tab
-  const GAMES_CSV = "{{ site.play_games_csv }}"; // board game sheet CSV URL (see columns in the notes)
+  const GAMES_CSV = "{{ site.play_games_csv }}"; // optional override; default is /assets/data/board-games.csv
+  const GAMES_PHOTO_FOLDER = "{{ site.play_games_photo_folder }}"; // optional Cloudinary folder of box photos named by game slug
+  const CLOUD = "{{ site.cloudinary_cloud }}";
 </script>
 {% raw %}
 <script>
 const SHEET = "1NYgQiZ-EqF4Y1SFFslhBgDi5oXuv8ZWCXJBSPM5zGgE";
 const LEGO_URL = LEGO_CSV || `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Lego%20Sets`;
+
+const GAMES_URL = GAMES_CSV || BASE + "/assets/data/board-games.csv";
 const $ = s => document.querySelector(s);
 const h = (t, a = {}, ...k) => {
   const e = document.createElement(t);
@@ -96,6 +113,7 @@ const h = (t, a = {}, ...k) => {
 };
 const choice = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 /* ---------- CSV ---------- */
 function parseCSV(t) {
   const rows = []; let r = [], c = "", q = false;
@@ -119,6 +137,7 @@ async function loadRows(url) {
     const o = {}; head.forEach((k, i) => o[k] = (r[i] || "").trim()); return o;
   });
 }
+
 /* ---------- LEGO ---------- */
 function legoTheme(name, num) {
   const n = name.toLowerCase();
@@ -164,27 +183,32 @@ function legoItems(rows) {
   });
   return Object.values(map).map(it => { if (it.copies > 1) it.facts.push(["Copies", it.copies]); return it; });
 }
-/* ---------- Board games (columns: name, min players, max players, play time, min age, type, photo, link, notes) ---------- */
+
+/* ---------- Board games (data: assets/data/board-games.csv) ---------- */
+const KIND_EMOJI = { "Co-op": "🤝", "Playing cards": "🃏", "Stacking & dexterity": "🏗️", "Puzzles & logic": "🧩", "Learning games": "🧠",
+  "Classics & little kids": "🎲", "Fast & silly": "🤪", "Strategy & building": "♟️", "Gadgets & STEM": "🔧" };
+const slug = x => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 function gameItems(rows) {
-  return rows.filter(o => o.name || o.title).map(o => {
-    const name = o.name || o.title;
+  return rows.filter(o => o.name).map(o => {
     const mn = parseInt(o["min players"]) || 1, mx = parseInt(o["max players"]) || mn;
-    const time = parseInt(o["play time"] || o.time) || 0;
-    const age = o["min age"] || o.age || "";
-    const photo = o.photo || o.image || "";
+    const who = (o.who || "").split("|").filter(Boolean), m = parseInt(o.minutes) || 0;
+    const cld = GAMES_PHOTO_FOLDER && CLOUD ? `https://res.cloudinary.com/${CLOUD}/image/upload/f_auto,q_auto,c_fit,w_W/${GAMES_PHOTO_FOLDER}/${slug(o.name)}` : "";
     return {
-      id: name, title: name, emoji: "🎲", sub: o.type || "",
-      desc: o.notes || "",
-      thumbs: photo ? [photo] : [], imgs: photo ? [photo] : [],
-      facts: [["Players", mn === mx ? mn : `${mn}–${mx}`], time ? ["Play time", time + " min"] : null, age ? ["Ages", age + "+"] : null],
-      links: [o.link || o["how to play"] ? ["How to play", o.link || o["how to play"]] : null],
-      f: { players: Array.from({ length: mx - mn + 1 }, (_, i) => mn + i),
-           time: !time ? "" : time <= 30 ? "Quick" : time <= 60 ? "Medium" : "Long", type: o.type || "" }
+      id: o.name, title: o.name, emoji: KIND_EMOJI[o.type] || "🎲", sub: o.detail || o.type, desc: o.notes || "",
+      thumbs: o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_500")] : [],
+      imgs: o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_1400")] : [],
+      facts: [["Players", o.players || (mn === mx ? mn : `${mn}–${mx}`)], o["play time"] ? ["Play time", o["play time"]] : null,
+              o.age ? ["Ages", o.age] : null, who.length ? ["Good for", who.map(w => w === "Family" ? "Whole family" : w).join(", ")] : null,
+              o.needs ? ["You'll need", o.needs] : null],
+      links: [o.link ? ["How to play", o.link] : null],
+      f: { who, players: Array.from({ length: mx - mn + 1 }, (_, i) => mn + i), time: !m ? "" : m <= 30 ? "Quick" : m <= 60 ? "Medium" : "Long", type: o.type }
     };
   });
 }
+
 /* ---------- Outdoors (edit freely) ---------- */
-const OUT = [
+const mkAct = a => a.map(([title, emoji, kind, desc, link]) => ({ id: title, title, emoji, sub: kind, desc, thumbs: [], imgs: [], facts: [], links: [link || null], f: { kind } }));
+const OUT = mkAct([
   ["Hoops on the court", "🏀", "Court", "Shoot around, play HORSE, or go one-on-one."],
   ["Ball games", "⚽", "Court", "Soccer, baseball, football… grab a ball from the sports gear."],
   ["Bike ride", "🚲", "Wheels", "Helmet on, then ride."],
@@ -193,28 +217,51 @@ const OUT = [
   ["Yard work for Space Bucks", "🌿", "Yard", "Ask a grown-up which jobs pay Space Bucks.", ["Open chores", BASE + "/chores"]],
   ["Obstacle course", "🏁", "Games", "Build one from cones, bikes, and whatever you find. Time each other."],
   ["Scavenger hunt", "🔎", "Games", "Find ten things in the yard: something round, something green, something old."]
-].map(([title, emoji, kind, desc, link]) => ({ id: title, title, emoji, sub: kind, desc, thumbs: [], imgs: [], facts: [], links: [link || null], f: { kind } }));
+]);
+const IN = mkAct([
+  ["Draw something", "✏️", "Create", "Pick an animal, a place, or a made-up monster and draw it."],
+  ["Paint a picture", "🎨", "Create", "Set up with a grown-up, then paint whatever you like."],
+  ["Make a comic strip", "💬", "Create", "Four boxes: a start, a problem, a surprise, and an ending."],
+  ["Fold paper airplanes", "🛩️", "Create", "Make three different planes and test which one flies farthest."],
+  ["Write or tell a story", "📝", "Create", "Start with: One day, something strange appeared…"],
+  ["Make up a song", "🎵", "Create", "Write a silly song about your day."],
+  ["Read a book", "📚", "Listen & read", "Pick one from the 40-book challenge or any book you love.", ["Open Reading", BASE + "/reading/"]],
+  ["Listen to a Yoto story", "🎧", "Listen & read", "Pop in a Yoto card, get comfy, and listen."],
+  ["Listen to a podcast", "🎙️", "Listen & read", "Pick a kids' podcast and draw while you listen."],
+  ["Build with LEGO", "🧱", "Build", "Pick a set and build it.", ["Choose a LEGO set", "#lego"]],
+  ["Build a blanket fort", "🏰", "Build", "Blankets, pillows, and a flashlight."],
+  ["Cook or bake something", "🧁", "Build", "Pick an easy recipe and make it with a grown-up."],
+  ["Try a science experiment", "🔬", "Build", "Ask a grown-up to help you find a safe one."],
+  ["Play a board game", "🎲", "Play together", "Gather the family and pick a game.", ["Choose a board game", "#games"]],
+  ["Dance party", "💃", "Move", "Make a three-song playlist and dance."],
+  ["Indoor scavenger hunt", "🔎", "Move", "Find something red, something soft, and something older than you."]
+]);
+
 /* ---------- Categories ---------- */
 const uniq = (items, k) => [...new Set(items.map(i => i.f[k]).filter(Boolean))].sort().map(v => [v, v]);
 const CATS = {
-  lego:  { label: "LEGO", emoji: "🧱", color: "var(--red)", items: null,
+  lego:  { noun: "sets", label: "LEGO", emoji: "🧱", color: "var(--red)", items: null,
            load: async () => legoItems(await loadRows(LEGO_URL)),
            filters: it => [
              { key: "ready", label: "Show", opts: [["1", "Complete sets"], ["0", "All sets"]], def: "1", noAny: true },
              { key: "size", label: "Build size", opts: [["Quick", "Quick (under 100 pieces)"], ["Medium", "Medium"], ["Big", "Big project (400+)"]] },
              { key: "theme", label: "Theme", opts: uniq(it, "theme") }] },
-  games: { label: "Board games", emoji: "🎲", color: "var(--blue)", items: null,
-           load: async () => GAMES_CSV ? gameItems(await loadRows(GAMES_CSV)) : [],
-           empty: "No board games yet. Add your game sheet's CSV link as play_games_csv in _config.yml.",
+  games: { noun: "games", label: "Board games", emoji: "🎲", color: "var(--blue)", items: null,
+           load: async () => gameItems(await loadRows(GAMES_URL)),
+           empty: "No board games found. Check assets/data/board-games.csv.",
            filters: it => [
+             { key: "who", label: "Who's playing", opts: [["Elara", "Elara"], ["Bowden", "Bowden"], ["Asa", "Asa"], ["Family", "Whole family"]] },
              { key: "players", label: "Players", opts: [["2", "2"], ["3", "3"], ["4", "4"], ["5", "5 or more"]] },
              { key: "time", label: "Time", opts: [["Quick", "Quick (30 min or less)"], ["Medium", "Medium"], ["Long", "Long (over an hour)"]] },
              { key: "type", label: "Kind", opts: uniq(it, "type") }] },
-  out:   { label: "Outdoors", emoji: "🌳", color: "var(--green)", items: OUT, load: async () => OUT,
+  indoors: { noun: "ideas", label: "Indoors", emoji: "🏠", color: "#8E5BD9", items: IN, load: async () => IN,
+           filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] },
+  out:   { noun: "ideas", label: "Outdoors", emoji: "🌳", color: "var(--green)", items: OUT, load: async () => OUT,
            filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] }
 };
-const state = { cat: "lego", sel: {}, last: null, loaded: null };
+const state = { cat: "home", sel: {}, last: null, loaded: null };
 Object.keys(CATS).forEach(c => state.sel[c] = {});
+
 /* ---------- Rendering ---------- */
 function mkImg(srcs, emoji, cls) {
   const box = h("div", { class: cls }); let i = 0;
@@ -229,19 +276,23 @@ function matches(c, it) {
     const s = state.sel[c][fl.key] ?? fl.def ?? ""; if (!s) return true;
     if (fl.key === "ready") return s !== "1" || it.f.ready === "1";
     const v = it.f[fl.key];
-    return Array.isArray(v) ? v.includes(Number(s)) : v === s;
+    return Array.isArray(v) ? v.map(String).includes(s) : v === s;
   });
 }
 const visible = c => (CATS[c].items || []).filter(it => matches(c, it));
+
 function renderSub() {
   const nav = $("#sub"); nav.textContent = "";
-  nav.append(h("button", { class: "surprise", onclick: surprise }, h("span", { class: "e" }, "🎁"), "Surprise me"));
+  nav.append(h("button", { class: state.cat === "home" ? "on" : "", style: "--c:#fff", onclick: () => show("home") }, h("span", { class: "e" }, "🏠"), "Home"));
   Object.entries(CATS).forEach(([id, c]) =>
     nav.append(h("button", { class: id === state.cat ? "on" : "", style: `--c:${c.color}`, onclick: () => show(id) },
       h("span", { class: "e" }, c.emoji), c.label)));
+  nav.append(h("button", { class: "surprise", onclick: surprise }, h("span", { class: "e" }, "🎁"), "Surprise me"));
 }
 function renderFilters() {
-  const c = CATS[state.cat], box = $("#filters"); box.textContent = "";
+  const box = $("#filters"); box.textContent = "";
+  if (state.cat === "home") return;
+  const c = CATS[state.cat];
   if (!c.items) return;
   c.filters(c.items).filter(fl => fl.opts.length > 1 || fl.noAny).forEach(fl => {
     const cur = state.sel[state.cat][fl.key] ?? fl.def ?? "";
@@ -252,6 +303,7 @@ function renderFilters() {
   });
 }
 function renderGrid() {
+  if (state.cat === "home") return renderHome();
   const c = CATS[state.cat], body = $("#body"); body.textContent = "";
   if (!c.items) { body.append(h("div", { class: "msg" }, "Loading…")); $("#count").textContent = ""; return; }
   if (c.error) { body.append(h("div", { class: "msg" }, c.error)); $("#count").textContent = ""; return; }
@@ -266,10 +318,25 @@ function renderGrid() {
   });
   body.append(grid);
 }
+function renderHome() {
+  const body = $("#body"); body.textContent = ""; $("#count").textContent = "";
+  const wrap = h("div", { class: "home" });
+  Object.entries(CATS).forEach(([id, c]) => {
+    if (c.items && c.items.length && !c.sample) c.sample = [...c.items].sort(() => Math.random() - .5).slice(0, 4);
+    const sm = c.sample || [];
+    wrap.append(h("button", { class: "hcard", style: `--c:${c.color}`, onclick: () => show(id) },
+      h("h3", {}, h("span", {}, c.emoji), c.label, h("span", { class: "n" }, c.items ? `${c.items.length} ${c.noun}` : "Loading…")),
+      h("div", { class: "mos" }, sm.map(it => mkImg(it.thumbs, it.emoji, "m"))),
+      h("p", {}, sm.map(it => it.title).join(", "))));
+  });
+  body.append(wrap);
+}
 function show(id) {
+  $("#bar").style.display = id === "home" ? "none" : "";
   state.cat = id; history.replaceState(null, "", "#" + id);
   renderSub(); renderFilters(); renderGrid();
 }
+
 /* ---------- Detail card ---------- */
 function openModal(it, pickCat) {
   $("#mpic").replaceWith(Object.assign(mkImg(it.imgs, it.emoji, "pic"), { id: "mpic" }));
@@ -289,6 +356,7 @@ function closeModal() { $("#modal").classList.remove("open"); }
 $("#mx").onclick = closeModal;
 $("#modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
 /* ---------- Random pick ---------- */
 async function pick(cat) {
   const c = CATS[cat]; if (!c.items) return;
@@ -315,13 +383,17 @@ async function surprise() {
   const c = choice(cats); show(c); await pick(c);
 }
 $("#rand").onclick = () => pick(state.cat);
+
 /* ---------- Boot ---------- */
 state.loaded = Promise.all(Object.entries(CATS).map(async ([id, c]) => {
   try { c.items = await c.load(); }
   catch (e) { c.items = []; c.error = "Couldn't load this list. Check that the sheet is shared or published to the web."; }
-  if (state.cat === id) show(id);
+  if (state.cat === id || state.cat === "home") show(state.cat);
 }));
-const start = location.hash.slice(1); show(CATS[start] ? start : "lego");
+addEventListener("hashchange", () => {
+  const k = location.hash.slice(1);
+  if ((k === "home" || CATS[k]) && k !== state.cat) { closeModal(); show(k); }
+});
+const start = location.hash.slice(1); show(start === "home" || CATS[start] ? start : "home");
 </script>
 {% endraw %}
- 
