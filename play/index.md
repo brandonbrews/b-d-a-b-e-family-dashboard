@@ -54,19 +54,20 @@ permalink: /play/
 .x{position:absolute;top:12px;right:12px;width:64px;height:64px;border-radius:50%;border:0;font-size:30px;cursor:pointer;background:#fff;color:#111;z-index:3}
 @media(max-width:800px){.card{grid-template-columns:1fr}.sub button{font-size:20px;min-height:64px}}
 @media(prefers-reduced-motion:no-preference){.tile{transition:transform .08s}}
-.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:18px}
+.home{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+@media(max-width:700px){.home{grid-template-columns:1fr}}
 .hcard{background:var(--ink);border:3px solid var(--c);border-radius:22px;padding:18px;color:#fff;text-align:left;cursor:pointer;
   font-family:inherit;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:12px;min-height:340px}
 .hcard:active{background:var(--c);color:#111}
 .hcard h3{margin:0;font-size:34px;display:flex;align-items:center;gap:12px}
 .hcard .n{margin-left:auto;font-size:20px;font-weight:600;opacity:.85}
 .mos{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.mos .m{background:#fff;color:#111;border-radius:12px;aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
+.mos .m{background:#fff;color:#111;border-radius:12px;aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden}
 .mos .m img{width:100%;height:100%;object-fit:contain}
 .mos .ph{font-size:48px}
 .hcard p{margin:0;font-size:20px;line-height:1.35;opacity:.9}
 </style>
- 
+
 <div class="play">
   <nav class="sub" id="sub" aria-label="Play menu"></nav>
   <div class="filters" id="filters"></div>
@@ -74,6 +75,7 @@ permalink: /play/
   <div id="body"></div>
   <div id="credit" style="margin-top:18px"></div>
 </div>
+
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="card">
     <button class="x" id="mx" aria-label="Close">✕</button>
@@ -86,6 +88,7 @@ permalink: /play/
     </div>
   </div>
 </div>
+
 <script>
   const BASE = "{{ site.baseurl }}";
   const LEGO_CSV = "{{ site.play_lego_csv }}";   // optional: published-to-web CSV URL of the "Lego Sets" tab
@@ -97,6 +100,7 @@ permalink: /play/
 <script>
 const SHEET = "1NYgQiZ-EqF4Y1SFFslhBgDi5oXuv8ZWCXJBSPM5zGgE";
 const LEGO_URL = LEGO_CSV || `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Lego%20Sets`;
+
 const GAMES_URL = GAMES_CSV || BASE + "/assets/data/board-games.csv";
 const $ = s => document.querySelector(s);
 const h = (t, a = {}, ...k) => {
@@ -111,6 +115,7 @@ const h = (t, a = {}, ...k) => {
 };
 const choice = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 /* ---------- CSV ---------- */
 function parseCSV(t) {
   const rows = []; let r = [], c = "", q = false;
@@ -134,6 +139,7 @@ async function loadRows(url) {
     const o = {}; head.forEach((k, i) => o[k] = (r[i] || "").trim()); return o;
   });
 }
+
 /* ---------- LEGO ---------- */
 function legoTheme(name, num) {
   const n = name.toLowerCase();
@@ -179,6 +185,7 @@ function legoItems(rows) {
   });
   return Object.values(map).map(it => { if (it.copies > 1) it.facts.push(["Copies", it.copies]); return it; });
 }
+
 /* ---------- Board games (data: assets/data/board-games.csv) ---------- */
 const KIND_EMOJI = { "Co-op": "🤝", "Playing cards": "🃏", "Stacking & dexterity": "🏗️", "Puzzles & logic": "🧩", "Learning games": "🧠",
   "Classics & little kids": "🎲", "Fast & silly": "🤪", "Strategy & building": "♟️", "Gadgets & STEM": "🔧" };
@@ -200,6 +207,7 @@ function gameItems(rows) {
     };
   });
 }
+
 /* ---------- Outdoors (edit freely) ---------- */
 const mkAct = a => a.map(([title, emoji, kind, desc, link]) => ({ id: title, title, emoji, sub: kind, desc, thumbs: [], imgs: [], facts: [], links: [link || null], f: { kind } }));
 const OUT = mkAct([
@@ -230,6 +238,7 @@ const IN = mkAct([
   ["Dance party", "💃", "Move", "Make a three-song playlist and dance."],
   ["Indoor scavenger hunt", "🔎", "Move", "Find something red, something soft, and something older than you."]
 ]);
+
 /* ---------- Categories ---------- */
 const uniq = (items, k) => [...new Set(items.map(i => i.f[k]).filter(Boolean))].sort().map(v => [v, v]);
 const CATS = {
@@ -254,6 +263,7 @@ const CATS = {
 };
 const state = { cat: "home", sel: {}, last: null, loaded: null };
 Object.keys(CATS).forEach(c => state.sel[c] = {});
+
 /* ---------- Rendering ---------- */
 function mkImg(srcs, emoji, cls) {
   const box = h("div", { class: cls }); let i = 0;
@@ -272,6 +282,7 @@ function matches(c, it) {
   });
 }
 const visible = c => (CATS[c].items || []).filter(it => matches(c, it));
+
 function renderSub() {
   const nav = $("#sub"); nav.textContent = "";
   nav.append(h("button", { class: state.cat === "home" ? "on" : "", style: "--c:#fff", onclick: () => show("home") }, h("span", { class: "e" }, "🏠"), "Home"));
@@ -336,6 +347,7 @@ function show(id) {
   state.cat = id; history.replaceState(null, "", "#" + id);
   renderSub(); renderFilters(); renderGrid();
 }
+
 /* ---------- Detail card ---------- */
 function openModal(it, pickCat) {
   $("#mpic").replaceWith(Object.assign(mkImg(it.imgs, it.emoji, "pic"), { id: "mpic" }));
@@ -355,6 +367,7 @@ function closeModal() { $("#modal").classList.remove("open"); }
 $("#mx").onclick = closeModal;
 $("#modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
 /* ---------- Random pick ---------- */
 async function pick(cat) {
   const c = CATS[cat]; if (!c.items) return;
@@ -381,6 +394,7 @@ async function surprise() {
   const c = choice(cats); show(c); await pick(c);
 }
 $("#rand").onclick = () => pick(state.cat);
+
 /* ---------- Boot ---------- */
 state.loaded = Promise.all(Object.entries(CATS).map(async ([id, c]) => {
   try { c.items = await c.load(); }
@@ -394,4 +408,3 @@ addEventListener("hashchange", () => {
 const start = location.hash.slice(1); show(start === "home" || CATS[start] ? start : "home");
 </script>
 {% endraw %}
- 
