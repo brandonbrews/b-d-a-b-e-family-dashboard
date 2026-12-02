@@ -46,5 +46,6 @@ show_chores:       true
 show_map:          true
 show_upload:       false
 show_reading:      true             # 40 Book Challenge tracker
+show_play:        true              # play options
 
 calendar_type:     "google"
