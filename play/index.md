@@ -66,14 +66,14 @@ permalink: /play/
 .mos .ph{font-size:48px}
 .hcard p{margin:0;font-size:20px;line-height:1.35;opacity:.9}
 </style>
-
+ 
 <div class="play">
   <nav class="sub" id="sub" aria-label="Play menu"></nav>
   <div class="filters" id="filters"></div>
   <div class="bar" id="bar"><button class="pickbtn" id="rand">🎲 Pick one for me</button><span class="count" id="count"></span></div>
   <div id="body"></div>
+  <div id="credit" style="margin-top:18px"></div>
 </div>
-
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="card">
     <button class="x" id="mx" aria-label="Close">✕</button>
@@ -86,7 +86,6 @@ permalink: /play/
     </div>
   </div>
 </div>
-
 <script>
   const BASE = "{{ site.baseurl }}";
   const LEGO_CSV = "{{ site.play_lego_csv }}";   // optional: published-to-web CSV URL of the "Lego Sets" tab
@@ -98,7 +97,6 @@ permalink: /play/
 <script>
 const SHEET = "1NYgQiZ-EqF4Y1SFFslhBgDi5oXuv8ZWCXJBSPM5zGgE";
 const LEGO_URL = LEGO_CSV || `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Lego%20Sets`;
-
 const GAMES_URL = GAMES_CSV || BASE + "/assets/data/board-games.csv";
 const $ = s => document.querySelector(s);
 const h = (t, a = {}, ...k) => {
@@ -113,7 +111,6 @@ const h = (t, a = {}, ...k) => {
 };
 const choice = a => a[Math.floor(Math.random() * a.length)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-
 /* ---------- CSV ---------- */
 function parseCSV(t) {
   const rows = []; let r = [], c = "", q = false;
@@ -137,7 +134,6 @@ async function loadRows(url) {
     const o = {}; head.forEach((k, i) => o[k] = (r[i] || "").trim()); return o;
   });
 }
-
 /* ---------- LEGO ---------- */
 function legoTheme(name, num) {
   const n = name.toLowerCase();
@@ -183,7 +179,6 @@ function legoItems(rows) {
   });
   return Object.values(map).map(it => { if (it.copies > 1) it.facts.push(["Copies", it.copies]); return it; });
 }
-
 /* ---------- Board games (data: assets/data/board-games.csv) ---------- */
 const KIND_EMOJI = { "Co-op": "🤝", "Playing cards": "🃏", "Stacking & dexterity": "🏗️", "Puzzles & logic": "🧩", "Learning games": "🧠",
   "Classics & little kids": "🎲", "Fast & silly": "🤪", "Strategy & building": "♟️", "Gadgets & STEM": "🔧" };
@@ -195,7 +190,7 @@ function gameItems(rows) {
     const cld = GAMES_PHOTO_FOLDER && CLOUD ? `https://res.cloudinary.com/${CLOUD}/image/upload/f_auto,q_auto,c_fit,w_W/${GAMES_PHOTO_FOLDER}/${slug(o.name)}` : "";
     return {
       id: o.name, title: o.name, emoji: KIND_EMOJI[o.type] || "🎲", sub: o.detail || o.type, desc: o.notes || "",
-      thumbs: o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_500")] : [],
+      thumbs: o.thumb ? [o.thumb] : o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_500")] : [],
       imgs: o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_1400")] : [],
       facts: [["Players", o.players || (mn === mx ? mn : `${mn}–${mx}`)], o["play time"] ? ["Play time", o["play time"]] : null,
               o.age ? ["Ages", o.age] : null, who.length ? ["Good for", who.map(w => w === "Family" ? "Whole family" : w).join(", ")] : null,
@@ -205,7 +200,6 @@ function gameItems(rows) {
     };
   });
 }
-
 /* ---------- Outdoors (edit freely) ---------- */
 const mkAct = a => a.map(([title, emoji, kind, desc, link]) => ({ id: title, title, emoji, sub: kind, desc, thumbs: [], imgs: [], facts: [], links: [link || null], f: { kind } }));
 const OUT = mkAct([
@@ -236,7 +230,6 @@ const IN = mkAct([
   ["Dance party", "💃", "Move", "Make a three-song playlist and dance."],
   ["Indoor scavenger hunt", "🔎", "Move", "Find something red, something soft, and something older than you."]
 ]);
-
 /* ---------- Categories ---------- */
 const uniq = (items, k) => [...new Set(items.map(i => i.f[k]).filter(Boolean))].sort().map(v => [v, v]);
 const CATS = {
@@ -261,7 +254,6 @@ const CATS = {
 };
 const state = { cat: "home", sel: {}, last: null, loaded: null };
 Object.keys(CATS).forEach(c => state.sel[c] = {});
-
 /* ---------- Rendering ---------- */
 function mkImg(srcs, emoji, cls) {
   const box = h("div", { class: cls }); let i = 0;
@@ -280,7 +272,6 @@ function matches(c, it) {
   });
 }
 const visible = c => (CATS[c].items || []).filter(it => matches(c, it));
-
 function renderSub() {
   const nav = $("#sub"); nav.textContent = "";
   nav.append(h("button", { class: state.cat === "home" ? "on" : "", style: "--c:#fff", onclick: () => show("home") }, h("span", { class: "e" }, "🏠"), "Home"));
@@ -318,6 +309,14 @@ function renderGrid() {
   });
   body.append(grid);
 }
+function credit(on) {
+  const box = $("#credit"); box.textContent = "";
+  if (!on) return;
+  const img = h("img", { src: BASE + "/assets/img/powered-by-bgg.png", alt: "Powered by BGG", style: "height:40px" });
+  const a = h("a", { href: "https://boardgamegeek.com", target: "_blank", rel: "noopener", style: "color:#fff;font-size:16px" }, img);
+  img.onerror = () => { a.textContent = "Powered by BGG"; };
+  box.append(a);
+}
 function renderHome() {
   const body = $("#body"); body.textContent = ""; $("#count").textContent = "";
   const wrap = h("div", { class: "home" });
@@ -333,10 +332,10 @@ function renderHome() {
 }
 function show(id) {
   $("#bar").style.display = id === "home" ? "none" : "";
+  credit(id === "games");
   state.cat = id; history.replaceState(null, "", "#" + id);
   renderSub(); renderFilters(); renderGrid();
 }
-
 /* ---------- Detail card ---------- */
 function openModal(it, pickCat) {
   $("#mpic").replaceWith(Object.assign(mkImg(it.imgs, it.emoji, "pic"), { id: "mpic" }));
@@ -356,7 +355,6 @@ function closeModal() { $("#modal").classList.remove("open"); }
 $("#mx").onclick = closeModal;
 $("#modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
-
 /* ---------- Random pick ---------- */
 async function pick(cat) {
   const c = CATS[cat]; if (!c.items) return;
@@ -383,7 +381,6 @@ async function surprise() {
   const c = choice(cats); show(c); await pick(c);
 }
 $("#rand").onclick = () => pick(state.cat);
-
 /* ---------- Boot ---------- */
 state.loaded = Promise.all(Object.entries(CATS).map(async ([id, c]) => {
   try { c.items = await c.load(); }
@@ -397,3 +394,4 @@ addEventListener("hashchange", () => {
 const start = location.hash.slice(1); show(start === "home" || CATS[start] ? start : "home");
 </script>
 {% endraw %}
+ 
