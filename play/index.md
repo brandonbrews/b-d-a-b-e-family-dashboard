@@ -272,7 +272,7 @@ function mkImg(srcs, emoji, cls) {
   const box = h("div", { class: cls }); let i = 0;
   const fallback = () => { box.textContent = ""; box.append(h("span", { class: "ph" }, emoji)); };
   if (!srcs.length) { fallback(); return box; }
-  const im = h("img", { src: srcs[0], loading: "lazy", alt: "" });
+  const im = h("img", { src: srcs[0], loading: "lazy", alt: "", referrerpolicy: "no-referrer" });
   im.onerror = () => { i++; i < srcs.length ? im.src = srcs[i] : fallback(); };
   box.append(im); return box;
 }

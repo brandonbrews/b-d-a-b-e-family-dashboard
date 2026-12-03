@@ -27,10 +27,11 @@ REVIEW_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "needs-re
 DELAY = 2.0                      # seconds between BGG requests (be polite)
 
 SKIP_TYPES = {"Playing cards"}   # standard-deck games have no box art
-SKIP_NAMES = {"GiiKER handheld console"}
+SKIP_NAMES = {"GiiKER handheld console", "Super Slide", "Super Reversi"}
 # Search for a different title than the one in the CSV:
 ALIASES = {"Memory (Ravensburger, German edition)": "Memory", "Patchwork: Americana Edition": "Patchwork",
-           "Trekking the National Parks: Trivia": "Trekking the National Parks"}
+           "Trekking the National Parks: Trivia": "Trekking the National Parks",
+           "Valence Plus": "Science Ninjas: Valence Plus"}
 # Pin a game to a specific BGG id (the number in its boardgamegeek.com/boardgame/<id>/ URL):
 OVERRIDE_IDS = {}                # e.g. {"Clue": "1294"}
 
@@ -141,11 +142,19 @@ def main():
         best_id, best = max(cands, key=lambda c: c[1]["rated"])
         link = f"https://boardgamegeek.com/boardgame/{best_id}"
         note = "several exact matches; picked the most-rated" if conf == "exact" and len(cands) > 1 else ""
+        wrote = False
         if conf == "exact" or args.accept_partial:
-            if best["image"]:
-                row["photo"], row["thumb"], row["bgg id"] = best["image"], best["thumb"] or best["image"], best_id
+            if best["image"] or best["thumb"]:
+                row["photo"] = best["image"] or best["thumb"]
+                row["thumb"] = best["thumb"] or best["image"]
+                row["bgg id"] = best_id
+                wrote = True
         status = "ok " if conf == "exact" else "??"
-        print(f"  {status} {name}  ->  {best['name']} ({best['year']})")
+        print(f"  {status} {name}  ->  {best['name']} ({best['year']})" + ("" if wrote else "   [NO IMAGE WRITTEN]"))
+        if wrote and args.limit:
+            print(f"       {row['thumb']}")
+        if conf == "exact" and not wrote:
+            note = (note + "; " if note else "") + "BGG returned no image URL for this match"
         if conf != "exact" or note:
             review.append([name, conf, best["name"], best["year"], link, note])
 
