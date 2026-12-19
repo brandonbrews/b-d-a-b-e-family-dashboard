@@ -1,0 +1,180 @@
+---
+layout: default
+title: Learn
+permalink: /learn/
+---
+<style>
+.learn{--yellow:#FFD500;--blue:#0A6CC2;--green:#1F9D55;--red:#E3000B;--ink:rgba(16,12,36,.8);--line:rgba(255,255,255,.2);
+  color:#fff;font-family:"Trebuchet MS","Avenir Next",system-ui,sans-serif;padding:18px 28px 120px;
+  max-height:calc(100vh - 96px);overflow-y:auto}
+.learn *{box-sizing:border-box}
+.learn button{font-family:inherit;color:#fff;cursor:pointer}
+.learn .head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.learn h1{font-size:40px;text-shadow:0 2px 8px #000}
+.learn .kids{display:flex;gap:10px}
+.learn .kids button{min-height:64px;padding:0 28px;font-size:24px;font-weight:800;background:var(--ink);border:3px solid var(--blue);border-radius:18px;backdrop-filter:blur(8px)}
+.learn .kids button.on{background:var(--blue)}
+.learn .panel{background:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px 20px;margin-bottom:16px;backdrop-filter:blur(8px)}
+.learn h2{font-size:26px;margin-bottom:10px}
+.learn .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.learn .chip{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--line);background:transparent;font-size:18px}
+.learn .chip.on{background:var(--blue);border-color:var(--blue);font-weight:700}
+.learn .pick{min-height:68px;padding:0 32px;font-size:26px;font-weight:800;border:0;border-radius:34px;background:var(--yellow);color:#111;box-shadow:0 6px 0 #b39600}
+.learn .pick:active{transform:translateY(4px);box-shadow:0 2px 0 #b39600}
+.learn .quest{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
+.learn .qcard{background:#1b1538;border:4px solid var(--yellow);border-radius:20px;padding:16px;text-align:center;min-height:210px}
+.learn .qcard .lbl{color:var(--yellow);font-weight:800;font-size:18px}
+.learn .ic{font-size:64px;line-height:1.15}
+.learn .tt{font-weight:700;font-size:20px;margin:4px 0}
+.learn .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:12px}
+.learn .tile{background:#fff;color:#111;border:4px solid transparent;border-radius:14px;overflow:hidden;padding:0;text-align:center;display:flex;flex-direction:column}
+.learn .tile .ic{padding:16px 0 6px}
+.learn .tile .t{padding:8px 10px;background:#eee9ff;color:#111;flex:1;font-weight:700;font-size:16px;line-height:1.2}
+.learn .tile .t small{display:block;font-weight:400;opacity:.7;margin-top:2px}
+.learn .tile:focus-visible,.learn .qcard:focus-visible{outline:4px solid var(--yellow)}
+.learn .bar{display:grid;grid-template-columns:220px 1fr 64px;gap:12px;align-items:center;margin:6px 0;font-size:18px}
+.learn .bar .tr{background:rgba(255,255,255,.14);border-radius:8px;height:18px}
+.learn .bar i{display:block;height:18px;border-radius:8px;background:var(--green);min-width:3px}
+.learn .hint{margin-top:10px;font-size:20px;color:var(--yellow)}
+.learn .msg{font-size:20px;opacity:.9}
+.learn dialog{border:4px solid var(--yellow);border-radius:24px;background:#1b1538;color:#fff;max-width:560px;width:92%;padding:24px}
+.learn dialog::backdrop{background:rgba(0,0,0,.8)}
+.learn dialog .ic{text-align:center;font-size:88px}
+.learn dialog h2{text-align:center;font-size:32px}
+.learn .meta{text-align:center;opacity:.75;font-size:18px;margin-bottom:12px}
+.learn .desc{font-size:20px;line-height:1.4}
+.learn .link{display:inline-flex;align-items:center;min-height:56px;padding:0 24px;border-radius:28px;background:var(--blue);color:#fff;text-decoration:none;font-weight:700;font-size:20px}
+.learn .stars button{background:none;border:0;font-size:36px;opacity:.3;padding:2px 6px}
+.learn .stars button.on{opacity:1}
+.learn select{font:inherit;font-size:20px;padding:8px;border-radius:10px;min-height:48px}
+@media(max-width:700px){.learn{padding:14px 14px 120px}.learn .bar{grid-template-columns:120px 1fr 52px}}
+@media(prefers-reduced-motion:reduce){.learn *{transition:none!important}}
+</style>
+
+<div class="learn" id="learn">
+  <div class="head"><h1>🎓 Learn</h1><div class="kids" id="kids"></div></div>
+  <section class="panel">
+    <h2>Today's Quest</h2>
+    <div class="row">
+      <button class="pick" id="questBtn">Give me a quest</button>
+      <button class="pick" id="surpriseBtn">Surprise me</button>
+    </div>
+    <div class="row" id="times"></div>
+    <div class="quest" id="quest"></div>
+  </section>
+  <section class="panel"><h2>This week</h2><div id="prog" class="msg">Loading…</div></section>
+  <section class="panel">
+    <h2>Everything</h2>
+    <div class="row" id="cats"></div>
+    <div class="grid" id="grid"></div>
+  </section>
+  <dialog id="dlg"></dialog>
+</div>
+
+<script>
+(function(){
+  // Same Worker + Sheet as chores.md and reading.html. Add two tabs to that Sheet: LearningLibrary and LearningLog.
+  const PROXY_BASE="https://sheets-proxy.brandonhorn.workers.dev";
+  const SHEET_ID="1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU";
+  const LIB_TAB="LearningLibrary", LOG_TAB="LearningLog";
+  const BASE="{{ site.baseurl }}";
+  const CATS={"Math":"➗","Coding":"💻","Reading & Writing":"📚","Science & Nature":"🔬","Spanish":"🗣️","Making":"🛠️","Logic & Games":"♟️","World":"🌎","Art & Music":"🎨"};
+
+  const $=s=>document.querySelector("#learn "+s);
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+  let lib=[],log=[],kid=ls.get("learnKid")||"Asa",cat="",maxMin=0,current=null,rating=0;
+
+  function proxyURL(rawPath,qi){let u=PROXY_BASE+"?path="+encodeURIComponent(rawPath);if(qi)u+="&qi="+encodeURIComponent(qi);return u}
+  async function readTab(tab){const r=await fetch(proxyURL(`/${SHEET_ID}/values/${tab}!A:Z`));if(!r.ok)throw new Error(tab+" "+r.status);return (await r.json()).values||[]}
+  function objs(v){if(!v.length)return[];const k=v[0].map(x=>String(x).trim().toLowerCase());
+    return v.slice(1).filter(r=>r.some(x=>String(x).trim())).map(r=>Object.fromEntries(k.map((key,i)=>[key,String(r[i]==null?"":r[i]).trim()])))}
+  async function appendLog(rows){const r=await fetch(proxyURL(`/${SHEET_ID}/values/${LOG_TAB}!A1:append`,"valueInputOption=RAW&insertDataOption=INSERT_ROWS"),
+    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({values:rows})});if(!r.ok)throw new Error("append "+r.status)}
+  const toLog=r=>({kid:r.kid,id:r.resourceid,category:r.category,minutes:+r.minutes||0,t:Date.parse(r.timestamp)||0});
+
+  async function load(){
+    try{
+      lib=objs(await readTab(LIB_TAB)).filter(r=>r.title);
+      log=objs(await readTab(LOG_TAB)).map(toLog);
+      return true;
+    }catch(e){console.error(e);$("#prog").textContent="Could not load the Learn tabs. Check that LearningLibrary and LearningLog exist in the Sheet.";return false}
+  }
+
+  const same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+  const kidsList=()=>kid==="Together"?["Asa","Bowden"]:[kid];
+  const fits=r=>same(r.active,"true")&&(kid==="Together"?same(r.who,"both"):(same(r.who,"both")||same(r.who,kid)));
+  const pool=()=>lib.filter(r=>fits(r)&&(!maxMin||+r.minutes<=maxMin));
+  const mine=()=>log.filter(l=>kidsList().includes(l.kid));
+  const count=id=>mine().filter(l=>l.id===id).length;
+  const lastDone=id=>Math.max(0,...mine().filter(l=>l.id===id).map(l=>l.t));
+  function catMin(days){const cut=Date.now()-days*864e5,m={};mine().filter(l=>l.t>=cut).forEach(l=>m[l.category]=(m[l.category]||0)+l.minutes);return m}
+  function weight(){const m=catMin(14);return r=>{const cw=1/(1+(m[r.category]||0)/30),ld=lastDone(r.id),d=ld?(Date.now()-ld)/864e5:99;return cw*Math.min(2,.3+d/7)}}
+  function pickW(a,w){if(!a.length)return;const ws=a.map(w);let x=Math.random()*ws.reduce((p,c)=>p+c,0);for(let i=0;i<a.length;i++){x-=ws[i];if(x<=0)return a[i]}return a[a.length-1]}
+  const keys=Object.keys(CATS);
+  const catList=()=>[...new Set(lib.filter(r=>same(r.active,"true")).map(r=>r.category))].sort((a,b)=>{const i=keys.indexOf(a),j=keys.indexOf(b);return(i<0?99:i)-(j<0?99:j)});
+  const emoji=c=>CATS[c]||"⭐";
+
+  function tile(r,cls,label){return `<button class="${cls}" data-id="${esc(r.id)}">${label?`<div class="lbl">${label}</div>`:""}<div class="ic">${esc(r.icon||emoji(r.category))}</div>${cls==="tile"?`<div class="t">${esc(r.title)}<small>${esc(r.minutes)} min · ${esc(r.type)}</small></div>`:`<div class="tt">${esc(r.title)}</div><small>${esc(r.minutes)} min · ${esc(r.type)}</small>`}</button>`}
+  function renderKids(){
+    $("#kids").innerHTML=["Asa","Bowden","Together"].map(k=>`<button class="${k===kid?"on":""}" data-k="${k}">${k}</button>`).join("");
+    $("#times").innerHTML=[[0,"Any time"],[15,"15 min or less"],[30,"30 min or less"]].map(([m,t])=>`<button class="chip ${m===maxMin?"on":""}" data-m="${m}">${t}</button>`).join("");
+  }
+  function renderCats(){$("#cats").innerHTML=`<button class="chip ${cat===""?"on":""}" data-c="">All</button>`+catList().map(c=>`<button class="chip ${c===cat?"on":""}" data-c="${esc(c)}">${emoji(c)} ${esc(c)}</button>`).join("")}
+  function renderGrid(){const a=pool().filter(r=>!cat||r.category===cat);$("#grid").innerHTML=a.length?a.map(r=>tile(r,"tile")).join(""):'<p class="msg">Nothing here for this filter. Try another category or time.</p>'}
+  function renderProg(){
+    const wk=catMin(7),cs=catList();if(!cs.length){$("#prog").textContent="No resources yet. Add some in the LearningLibrary tab.";return}
+    const max=Math.max(30,...cs.map(c=>wk[c]||0)),tot=cs.reduce((s,c)=>s+(wk[c]||0),0),zero=cs.filter(c=>!wk[c]);
+    $("#prog").innerHTML=cs.map(c=>`<div class="bar"><div>${emoji(c)} ${esc(c)}</div><div class="tr"><i style="width:${Math.round((wk[c]||0)/max*100)}%"></i></div><div>${wk[c]||0}m</div></div>`).join("")+
+      `<div class="hint">${tot?tot+" minutes this week. ":"Nothing logged yet this week. "}${zero.length&&tot?"Not visited yet: "+zero.map(esc).join(", ")+".":""}</div>`;
+  }
+  const renderAll=()=>{renderKids();renderCats();renderGrid();renderProg()};
+
+  function quest(){
+    const p=pool(),out=[],taken=new Set(),w=weight();
+    if(!p.length){$("#quest").innerHTML='<p class="msg">No resources match. Try a different time.</p>';return}
+    const take=(r,l)=>{if(r&&!taken.has(r.id)){taken.add(r.id);out.push([r,l])}};
+    take(pickW(p.filter(r=>count(r.id)>0),r=>count(r.id)),"Old favorite");
+    const m=catMin(14),cs=[...new Set(p.map(r=>r.category))].sort((a,b)=>(m[a]||0)-(m[b]||0)),low=cs.filter(c=>(m[c]||0)===(m[cs[0]]||0));
+    take(pickW(p.filter(r=>r.category===low[Math.floor(Math.random()*low.length)]&&!taken.has(r.id)),w),"Time to try");
+    while(out.length<3&&out.length<p.length)take(pickW(p.filter(r=>!taken.has(r.id)),w),"Wildcard");
+    $("#quest").innerHTML=out.map(([r,l])=>tile(r,"qcard",l)).join("");
+  }
+
+  function open(r){
+    current=r;rating=0;const href=r.url?(r.url.startsWith("/")?BASE+r.url:r.url):"";
+    const act=href?`<a class="link" href="${esc(href)}" target="_blank" rel="noopener">Open it</a>`:
+      same(r.type,"app")?`<p class="desc">Open the <b>${esc(r.title)}</b> app on your Chromebook.</p>`:`<p class="desc">Go do it, then come back and tap I did it.</p>`;
+    const opts=[5,10,15,20,25,30,45,60].map(m=>`<option ${m===(+r.minutes||15)?"selected":""}>${m}</option>`).join("");
+    $("#dlg").innerHTML=`<div class="ic">${esc(r.icon||emoji(r.category))}</div><h2>${esc(r.title)}</h2>
+      <div class="meta">${esc(r.category)} · ${esc(r.type)} · about ${esc(r.minutes)} min · ${esc(r.mode)}</div>
+      <p class="desc">${esc(r.description)}</p><div class="row" style="justify-content:center;margin:14px 0">${act}</div><hr style="opacity:.25">
+      <p class="desc"><b>Finished?</b> Minutes: <select id="mins">${opts}</select></p>
+      <div class="stars" id="stars" aria-label="How fun was it?">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">⭐</button>`).join("")}</div>
+      <p class="msg" id="saveMsg"></p>
+      <div class="row" style="margin-top:10px"><button class="pick" id="done">I did it</button><button class="chip" id="close">Close</button></div>`;
+    $("#dlg").showModal();
+  }
+  async function save(){
+    const r=current,now=new Date().toISOString(),mins=+$("#mins").value,btn=$("#done");btn.disabled=true;
+    const rows=kidsList().map(k=>[now,k,r.id,r.title,r.category,mins,rating||"",""]);
+    try{await appendLog(rows);rows.forEach(a=>log.push({kid:a[1],id:a[2],category:a[4],minutes:a[5],t:Date.parse(a[0])}));$("#dlg").close();renderProg();renderGrid()}
+    catch(e){console.error(e);btn.disabled=false;$("#saveMsg").textContent="Could not save. Check the connection and try again."}
+  }
+
+  document.addEventListener("click",e=>{
+    const b=e.target.closest("#learn button");if(!b)return;const d=b.dataset;
+    if(d.k){kid=d.k;ls.set("learnKid",kid);$("#quest").innerHTML="";renderAll()}
+    else if(d.m!==undefined){maxMin=+d.m;renderKids();renderGrid()}
+    else if(d.c!==undefined){cat=d.c;renderCats();renderGrid()}
+    else if(d.id){const r=lib.find(x=>x.id===d.id);if(r)open(r)}
+    else if(b.id==="questBtn")quest();
+    else if(b.id==="surpriseBtn"){const r=pickW(pool(),weight());if(r)open(r)}
+    else if(b.id==="done")save();
+    else if(b.id==="close")$("#dlg").close();
+    else if(d.n){rating=+d.n;document.querySelectorAll("#stars button").forEach(s=>s.classList.toggle("on",+s.dataset.n<=rating))}
+  });
+  renderKids();
+  load().then(ok=>{if(ok)renderAll()});
+})();
+</script>
