@@ -40,7 +40,7 @@ title: Workouts
     padding: 16px 40px; border-radius: 40px; letter-spacing: 1px;
     box-shadow: 0 0 24px rgba(102,252,241,0.35);
   }
-  .wk-msg { background: #1F2833; border-radius: 16px; padding: 24px; font-size: 1.2rem; text-align: center; max-width: 520px; }
+  .wk-msg { background: #1F2833; border-radius: 16px; padding: 24px; font-size: 1.2rem; text-align: center; max-width: 520px; grid-column: 1 / -1; justify-self: center; }
   .wk-msg input {
     font-size: 1.4rem; padding: 10px 14px; border-radius: 10px; border: 1px solid #45A29E;
     background: #0B0C10; color: #fff; width: 180px; text-align: center; margin: 14px 8px 0 0;
