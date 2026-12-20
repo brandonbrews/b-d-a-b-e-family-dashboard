@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html>
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ page.title }} | {{ site.family_name }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ site.baseurl }}/assets/img/favicon.svg">
     <link rel="alternate icon" href="{{ site.baseurl }}/assets/img/favicon.svg">
@@ -67,6 +69,53 @@
             padding-bottom: 2px;
         }
 
+
+        /* ── "More" button + menu — only used on phones ── */
+        .nav-more { display: none; position: relative; }
+        .nav-more-btn {
+            background: none; border: none; cursor: pointer; font: inherit;
+            color: rgba(255, 255, 255, 0.65);
+            font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+            -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+            padding: 4px 0;
+        }
+        .nav-more-btn.active { color: #fff; border-bottom: 2px solid rgba(255,255,255,0.7); }
+        .nav-more-menu {
+            display: none;
+            position: absolute; bottom: calc(100% + 14px); right: -8px;
+            min-width: 190px;
+            background: rgba(10, 10, 10, 0.92);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 16px; padding: 6px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+            flex-direction: column;
+        }
+        .nav-more.open .nav-more-menu { display: flex; }
+        .nav-more-menu a {
+            color: rgba(255, 255, 255, 0.85); text-decoration: none;
+            font-size: 1rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 1px; padding: 12px 14px; border-radius: 10px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .nav-more-menu a:active, .nav-more-menu a:hover { background: rgba(255,255,255,0.1); }
+        .nav-more-menu a.active { color: #fff; background: rgba(255,255,255,0.14); }
+
+        /* ── PHONES (portrait or landscape): full-width bar, extras go under "More" ── */
+        @media (max-width: 900px), (max-height: 500px) {
+            .nav-container {
+                left: 0; right: 0; bottom: 0; transform: none;
+                border-radius: 0; border-width: 1px 0 0 0;
+                padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+                justify-content: space-around; gap: 0;
+            }
+            .nav-logo, .nav-divider { display: none; }
+            .nav-links { width: 100%; justify-content: space-around; gap: 6px; align-items: center; }
+            .nav-links a, .nav-more-btn { font-size: 0.85rem; letter-spacing: 1px; }
+            .nav-links a.nav-extra { display: none; }
+            .nav-more { display: block; }
+        }
+
         /* ── IDLE OVERLAY — shown after inactivity timeout ── */
         #idle-overlay {
             display: none;
@@ -99,17 +148,21 @@
             <a href="{{ site.baseurl }}/map">Map</a>
             {% endif %}
             {% if site.show_reading %}
-            <a href="{{ '/reading/' | relative_url }}">📚 Reading</a>
+            <a href="{{ '/reading/' | relative_url }}" class="nav-extra">📚 Reading</a>
             {% endif %}
             {% if site.show_play %}
-            <a href="{{ site.baseurl }}/play/">🎲 Play</a>
+            <a href="{{ site.baseurl }}/play/" class="nav-extra">🎲 Play</a>
             {% endif %}
             {% if site.show_learn %}
-            <a href="{{ site.baseurl }}/learn/">🎓 Learn</a>
+            <a href="{{ site.baseurl }}/learn/" class="nav-extra">🎓 Learn</a>
             {% endif %}
             {% if site.show_workouts %}
-            <a href="{{ site.baseurl }}/workouts">💪 Workouts</a>
+            <a href="{{ site.baseurl }}/workouts" class="nav-extra">💪 Workouts</a>
             {% endif %}
+            <div class="nav-more" id="nav-more">
+                <button type="button" class="nav-more-btn" id="nav-more-btn" aria-haspopup="true" aria-expanded="false">More ▴</button>
+                <div class="nav-more-menu" id="nav-more-menu"></div>
+            </div>
         </div>
     </nav>
 
@@ -126,6 +179,30 @@
                     ? (path === base + '/' || path === base || path === base + '/index.html')
                     : path.startsWith(href);
                 if (isCurrent) a.classList.add('active');
+            });
+
+            /* Phones: copy the extra links into the "More" menu */
+            var more  = document.getElementById('nav-more');
+            var btn   = document.getElementById('nav-more-btn');
+            var menu  = document.getElementById('nav-more-menu');
+            var extra = document.querySelectorAll('.nav-links a.nav-extra');
+            if (!extra.length) { more.style.setProperty('display', 'none', 'important'); return; }
+            extra.forEach(function(a) {
+                var copy = a.cloneNode(true);
+                copy.classList.remove('nav-extra');
+                menu.appendChild(copy);
+                if (a.classList.contains('active')) btn.classList.add('active');
+            });
+            function setOpen(open) {
+                more.classList.toggle('open', open);
+                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                setOpen(!more.classList.contains('open'));
+            });
+            document.addEventListener('click', function(e) {
+                if (!more.contains(e.target)) setOpen(false);
             });
         })();
 

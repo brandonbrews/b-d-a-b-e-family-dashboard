@@ -148,6 +148,49 @@ title: Home
     body:hover #upload-btn { opacity: 1; }
     #upload-btn:hover { background: rgba(0,0,0,0.6); opacity: 1; }
     @media (hover: none) { #upload-btn { opacity: 0.6; } }
+
+    /* ── PHONES — keep weather, album buttons and clock from overlapping ── */
+    /* Portrait phones: stack clock above weather, album buttons just above the nav */
+    @media (max-width: 900px) and (min-height: 501px) {
+        .bottom-ui {
+            bottom: 104px; padding: 0 12px;
+            flex-direction: column-reverse; align-items: stretch; gap: 10px;
+        }
+        .weather-box { width: 100%; padding: 10px 12px; border-radius: 16px; }
+        .clock-box { text-align: center; }
+        #time-display { font-size: 5rem; letter-spacing: -3px; }
+        #date-display { font-size: 1.1rem; letter-spacing: 3px; margin-top: 6px; }
+        .bg-selector {
+            bottom: 58px; left: 0; right: 0; margin: 0 auto;
+            width: fit-content; max-width: calc(100% - 16px); transform: none;
+            overflow-x: auto; scrollbar-width: none;
+        }
+        .bg-selector::-webkit-scrollbar { display: none; }
+        .btn-mode { font-size: 0.62rem; padding: 7px 7px; letter-spacing: 0.2px; flex-shrink: 0; }
+        .photo-nav-arrow { top: 32%; width: 44px; height: 44px; font-size: 1.1rem; }
+        #arrow-prev { left: 10px; }
+        #arrow-next { right: 10px; }
+        #crest-indicator { bottom: auto; top: 76px; }
+        #nature-caption { top: 76px; right: 16px; left: 16px; }
+        .caption-location { font-size: 1.1rem; }
+        .caption-desc { font-size: 0.85rem; }
+    }
+    /* Landscape phones: weather left, clock right, album buttons along the top */
+    @media (max-height: 500px) {
+        .bottom-ui { bottom: 58px; padding: 0 64px; gap: 16px; }
+        .weather-box { width: 290px; padding: 8px 10px; border-radius: 14px; }
+        #time-display { font-size: 5rem; letter-spacing: -3px; }
+        #date-display { font-size: 1rem; letter-spacing: 3px; margin-top: 6px; }
+        .bg-selector { top: 12px; bottom: auto; }
+        .btn-mode { font-size: 0.7rem; padding: 6px 10px; }
+        .photo-nav-arrow { top: 38%; width: 44px; height: 44px; font-size: 1.1rem; }
+        #arrow-prev { left: 10px; }
+        #arrow-next { right: 10px; }
+        #crest-indicator { bottom: auto; top: 54px; }
+        #nature-caption { top: 56px; right: 16px; }
+        .caption-location { font-size: 1rem; }
+        .caption-desc { font-size: 0.8rem; max-width: 240px; }
+    }
 </style>
 
 <div id="photo-bg-1"></div>
