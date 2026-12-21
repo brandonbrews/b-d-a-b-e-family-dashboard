@@ -93,6 +93,35 @@ title: Home
         letter-spacing: 6px; opacity: 0.8; color: #fff;
     }
 
+
+    /* ── WORKOUT STATUS — small weekly tracker above the clock ── */
+    #wk-mini {
+        display: none; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+        margin-bottom: 18px; text-decoration: none; pointer-events: auto;
+        -webkit-tap-highlight-color: transparent;
+    }
+    #wk-mini.ready { display: flex; }
+    .wkm-chip {
+        display: flex; align-items: center; gap: 8px;
+        background: rgba(0,0,0,0.45); backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.12); border-left: 4px solid var(--light);
+        border-radius: 12px; padding: 6px 10px 6px 8px;
+        text-shadow: none;
+    }
+    .wkm-chip img { width: 30px; height: 30px; }
+    .wkm-name {
+        color: #fff; font-size: 0.95rem; font-weight: 700;
+        text-transform: uppercase; letter-spacing: 1px;
+    }
+    .wkm-bar { display: flex; gap: 3px; }
+    .wkm-seg { width: 16px; height: 8px; border-radius: 3px; background: rgba(255,255,255,0.15); }
+    .wkm-seg.on { background: var(--light); }
+    .wkm-extra { color: var(--light); font-size: 0.8rem; font-weight: 800; }
+    .wkm-green  { --light: #3ddc84; }
+    .wkm-yellow { --light: #ffcc33; }
+    .wkm-red    { --light: #ff5c5c; }
+
     /* ── BG SELECTOR — intentionally smaller/subtler than the main nav ── */
     .bg-selector {
         position: fixed; bottom: 112px; left: 50%;
@@ -161,6 +190,7 @@ title: Home
         }
         .weather-box { width: 100%; padding: 10px 12px; border-radius: 16px; }
         .clock-box { text-align: center; margin-bottom: 0; }
+        #wk-mini { justify-content: center; gap: 5px; margin-bottom: 12px; flex-wrap: nowrap; }
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1.1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector {
@@ -178,6 +208,14 @@ title: Home
         .caption-location { font-size: 1.1rem; }
         .caption-desc { font-size: 0.85rem; }
     }
+    @media (max-width: 900px), (max-height: 500px) {
+        .wkm-name { display: none; }
+        .wkm-chip { padding: 3px 6px 3px 4px; gap: 4px; border-radius: 10px; border-left-width: 3px; }
+        .wkm-chip img { width: 22px; height: 22px; }
+        .wkm-bar { gap: 2px; }
+        .wkm-seg { width: 9px; height: 7px; }
+        .wkm-extra { font-size: 0.7rem; }
+    }
     /* Landscape phones: weather left, clock right, album buttons along the top */
     @media (max-height: 500px) {
         .bottom-ui { bottom: 54px; padding: 0 64px; gap: 16px; }
@@ -186,6 +224,7 @@ title: Home
         /* ...then shrink the whole card so it fits a short landscape screen */
         .weather-box { width: 380px; padding: 6px 10px; border-radius: 14px; zoom: 0.62; }
         .clock-box { margin-bottom: 0; }
+        #wk-mini { gap: 6px; margin-bottom: 8px; }
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector { top: 12px; bottom: auto; }
@@ -230,6 +269,7 @@ title: Home
         </a>
     </div>
     <div class="clock-box">
+        <a id="wk-mini" href="{{ site.baseurl }}/workouts" aria-label="This week's workouts"></a>
         <div id="time-display">00:00</div>
         <div id="date-display">LOADING</div>
     </div>
@@ -505,6 +545,74 @@ async function fetchNature() {
 
     var saved = localStorage.getItem(BASE_URL+'-bg-mode') || BG_MODES[0];
     setMode(saved);
+
+
+    /* ── Workout status — this week's progress per person, from the workout log ──
+     * Light: green = goal reached or on pace, yellow = a little behind, red = well behind.
+     * Uses the family PIN saved by the Workouts page; stays hidden until that's set. */
+    {% if site.show_workouts %}
+    (function () {
+        var API = 'https://workout-log.brandonhorn.workers.dev';
+        var ICONS = BASE_URL + '/assets/img/alebrijes/';
+        var GOAL = 3;
+        var SKIP = ['elara'];   /* sticker-chart kids, not on the weekly goal */
+        var ORDER = ['brandon', 'deb', 'asa', 'bowden'];
+        var box = document.getElementById('wk-mini');
+
+        function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+            return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+        function light(n) {
+            if (n >= GOAL) return 'green';
+            var day = (new Date().getDay() + 6) % 7;          /* Mon = 0 ... Sun = 6 */
+            var expected = GOAL * (day + 1) / 7;               /* where you'd be on an even pace */
+            if (n >= expected - 0.5) return 'green';
+            if (n >= expected - 1.5) return 'yellow';
+            return 'red';
+        }
+
+        async function load() {
+            var pin = localStorage.getItem('familyPin');
+            if (!pin) return;
+            try {
+                var r = await fetch(API + '/leaderboard', { headers: { 'X-Pin': pin } });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                var people = (await r.json()).people || [];
+                /* people with no workouts yet aren't in the leaderboard, so add them from the routines */
+                try {
+                    var rr = await fetch(API + '/routines', { headers: { 'X-Pin': pin } });
+                    var all = rr.ok ? (await rr.json()).people : null;
+                    var have = {};
+                    people.forEach(function (p) { have[p.person] = true; });
+                    Object.keys(all || {}).forEach(function (id) {
+                        if (!have[id]) people.push({ person: id, name: all[id].name || id, week: 0 });
+                    });
+                } catch (e) {}
+                people = people.filter(function (p) { return SKIP.indexOf(p.person) === -1; });
+                people.sort(function (a, b) {
+                    var ia = ORDER.indexOf(a.person), ib = ORDER.indexOf(b.person);
+                    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+                });
+                if (!people.length) return;
+                box.innerHTML = people.map(function (p) {
+                    var n = p.week || 0, segs = '';
+                    for (var k = 1; k <= GOAL; k++) segs += '<span class="wkm-seg' + (n >= k ? ' on' : '') + '"></span>';
+                    return '<span class="wkm-chip wkm-' + light(n) + '" title="' + esc(p.name) + ': ' + n + ' of ' + GOAL + ' this week">' +
+                        '<img src="' + ICONS + esc(p.person) + '.svg" alt="" onerror="this.style.display=\'none\'">' +
+                        '<span class="wkm-name">' + esc(p.name) + '</span>' +
+                        '<span class="wkm-bar">' + segs + '</span>' +
+                        (n > GOAL ? '<span class="wkm-extra">+' + (n - GOAL) + '</span>' : '') +
+                        '</span>';
+                }).join('');
+                box.classList.add('ready');
+            } catch (e) {
+                console.warn('Workout status failed:', e);
+            }
+        }
+        load();
+        setInterval(load, 5 * 60 * 1000);
+    })();
+    {% endif %}
 
     !function(d,s,id){
         var js,fjs=d.getElementsByTagName(s)[0];
