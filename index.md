@@ -80,7 +80,10 @@ title: Home
         padding: 20px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
     }
     .weather-box, .weather-box * { pointer-events: none !important; }
-    .clock-box { text-align: right; text-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+    .clock-box {
+        text-align: right; text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        margin-bottom: 84px;   /* keep the clock clear of the nav bar on the TV */
+    }
     #time-display {
         font-size: 10rem; font-weight: 900; line-height: 0.8;
         margin: 0; letter-spacing: -6px; color: #fff;
@@ -157,7 +160,7 @@ title: Home
             flex-direction: column-reverse; align-items: stretch; gap: 10px;
         }
         .weather-box { width: 100%; padding: 10px 12px; border-radius: 16px; }
-        .clock-box { text-align: center; }
+        .clock-box { text-align: center; margin-bottom: 0; }
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1.1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector {
@@ -177,8 +180,12 @@ title: Home
     }
     /* Landscape phones: weather left, clock right, album buttons along the top */
     @media (max-height: 500px) {
-        .bottom-ui { bottom: 58px; padding: 0 64px; gap: 16px; }
-        .weather-box { width: 290px; padding: 8px 10px; border-radius: 14px; }
+        .bottom-ui { bottom: 54px; padding: 0 64px; gap: 16px; }
+        #time-display, #date-display { white-space: nowrap; }
+        /* the weather widget flips to a tall list below ~350px wide, so keep it wide */
+        /* ...then shrink the whole card so it fits a short landscape screen */
+        .weather-box { width: 380px; padding: 6px 10px; border-radius: 14px; zoom: 0.62; }
+        .clock-box { margin-bottom: 0; }
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector { top: 12px; bottom: auto; }

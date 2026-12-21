@@ -105,6 +105,7 @@
         @media (max-width: 900px), (max-height: 500px) {
             .nav-container {
                 left: 0; right: 0; bottom: 0; transform: none;
+                z-index: 1100;   /* above the homepage album buttons so the More menu isn't covered */
                 border-radius: 0; border-width: 1px 0 0 0;
                 padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
                 justify-content: space-around; gap: 0;
