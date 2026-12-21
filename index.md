@@ -94,33 +94,39 @@ title: Home
     }
 
 
-    /* ── WORKOUT STATUS — small weekly tracker above the clock ── */
-    #wk-mini {
-        display: none; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
-        margin-bottom: 18px; text-decoration: none; pointer-events: auto;
+    /* ── WORKOUT STATUS — box in the top right, styled like the weather card ── */
+    #wk-box {
+        display: none; position: fixed; top: 28px; right: 28px; z-index: 20;
+        width: 300px; padding: 16px 18px;
+        background: rgba(0,0,0,0.4); backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border-radius: 20px; border: 1px solid rgba(255,255,255,0.1);
+        text-decoration: none; color: #fff; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
         -webkit-tap-highlight-color: transparent;
     }
-    #wk-mini.ready { display: flex; }
-    .wkm-chip {
-        display: flex; align-items: center; gap: 8px;
-        background: rgba(0,0,0,0.45); backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        border: 1px solid rgba(255,255,255,0.12); border-left: 4px solid var(--light);
-        border-radius: 12px; padding: 6px 10px 6px 8px;
-        text-shadow: none;
+    #wk-box.ready { display: block; }
+    .wkb-title {
+        font-size: 0.85rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 2px; opacity: 0.75; margin-bottom: 10px;
     }
-    .wkm-chip img { width: 30px; height: 30px; }
-    .wkm-name {
-        color: #fff; font-size: 0.95rem; font-weight: 700;
-        text-transform: uppercase; letter-spacing: 1px;
-    }
-    .wkm-bar { display: flex; gap: 3px; }
-    .wkm-seg { width: 16px; height: 8px; border-radius: 3px; background: rgba(255,255,255,0.15); }
+    #wk-mini { display: flex; flex-direction: column; gap: 8px; }
+    .wkm-chip { display: flex; align-items: center; gap: 10px; }
+    .wkm-chip img { width: 30px; height: 30px; flex-shrink: 0; }
+    .wkm-name { flex: 1; font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+    .wkm-bar { display: flex; gap: 3px; align-items: center; }
+    .wkm-seg { width: 18px; height: 8px; border-radius: 3px; background: rgba(255,255,255,0.15); }
     .wkm-seg.on { background: var(--light); }
-    .wkm-extra { color: var(--light); font-size: 0.8rem; font-weight: 800; }
+    .wkm-extra { color: var(--light); font-size: 0.8rem; font-weight: 800; margin-left: 2px; }
+    .wkm-dot {
+        width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+        background: var(--light); box-shadow: 0 0 8px var(--light);
+    }
     .wkm-green  { --light: #3ddc84; }
     .wkm-yellow { --light: #ffcc33; }
     .wkm-red    { --light: #ff5c5c; }
+    /* With the workout box in the top right, the Daily Nature caption moves to the top left */
+    body.has-wk #nature-caption { right: auto; left: 84px; top: 22px; text-align: left; max-width: 40vw; }
+    body.has-wk .caption-desc { margin-left: 0; }
 
     /* ── BG SELECTOR — intentionally smaller/subtler than the main nav ── */
     .bg-selector {
@@ -190,7 +196,6 @@ title: Home
         }
         .weather-box { width: 100%; padding: 10px 12px; border-radius: 16px; }
         .clock-box { text-align: center; margin-bottom: 0; }
-        #wk-mini { justify-content: center; gap: 5px; margin-bottom: 12px; flex-wrap: nowrap; }
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1.1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector {
@@ -209,12 +214,18 @@ title: Home
         .caption-desc { font-size: 0.85rem; }
     }
     @media (max-width: 900px), (max-height: 500px) {
+        /* compact: icons only, two columns */
+        #wk-box { top: 14px; right: 12px; width: auto; padding: 8px 10px; border-radius: 14px; }
+        .wkb-title { font-size: 0.62rem; letter-spacing: 1.5px; margin-bottom: 6px; }
+        #wk-mini { display: grid; grid-template-columns: auto auto; gap: 6px 12px; }
         .wkm-name { display: none; }
-        .wkm-chip { padding: 3px 6px 3px 4px; gap: 4px; border-radius: 10px; border-left-width: 3px; }
+        .wkm-chip { gap: 5px; }
         .wkm-chip img { width: 22px; height: 22px; }
         .wkm-bar { gap: 2px; }
         .wkm-seg { width: 9px; height: 7px; }
         .wkm-extra { font-size: 0.7rem; }
+        .wkm-dot { width: 8px; height: 8px; }
+        body.has-wk #nature-caption { left: 70px; top: 16px; max-width: calc(100% - 270px); }
     }
     /* Landscape phones: weather left, clock right, album buttons along the top */
     @media (max-height: 500px) {
@@ -224,10 +235,14 @@ title: Home
         /* ...then shrink the whole card so it fits a short landscape screen */
         .weather-box { width: 380px; padding: 6px 10px; border-radius: 14px; zoom: 0.62; }
         .clock-box { margin-bottom: 0; }
-        #wk-mini { gap: 6px; margin-bottom: 8px; }
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector { top: 12px; bottom: auto; }
+        body.has-wk .bg-selector { left: 76px; transform: none; }
+        body.has-wk .btn-mode { font-size: 0.6rem; padding: 6px 7px; letter-spacing: 0.3px; }
+        #wk-box { top: 8px; }
+        #wk-mini { grid-template-columns: repeat(4, auto); }
+        body.has-wk #nature-caption { left: 16px; top: 60px; max-width: 40vw; }
         .btn-mode { font-size: 0.7rem; padding: 6px 10px; }
         .photo-nav-arrow { top: 38%; width: 44px; height: 44px; font-size: 1.1rem; }
         #arrow-prev { left: 10px; }
@@ -257,6 +272,10 @@ title: Home
 
 <a id="upload-btn" href="{{ site.baseurl }}/upload" title="Upload photos" aria-label="Upload photos">📷</a>
 
+{% if site.show_workouts %}
+<div id="wk-box"><a href="{{ site.baseurl }}/workouts" aria-label="This week's workouts" style="color:inherit;text-decoration:none;display:block"><div class="wkb-title">💪 Workout Status</div><div id="wk-mini"></div></a></div>
+{% endif %}
+
 <div class="bottom-ui">
     <div class="weather-box">
         <a class="weatherwidget-io"
@@ -269,7 +288,6 @@ title: Home
         </a>
     </div>
     <div class="clock-box">
-        <a id="wk-mini" href="{{ site.baseurl }}/workouts" aria-label="This week's workouts"></a>
         <div id="time-display">00:00</div>
         <div id="date-display">LOADING</div>
     </div>
@@ -558,6 +576,7 @@ async function fetchNature() {
         var SKIP = ['elara'];   /* sticker-chart kids, not on the weekly goal */
         var ORDER = ['brandon', 'deb', 'asa', 'bowden'];
         var box = document.getElementById('wk-mini');
+        var card = document.getElementById('wk-box');
 
         function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
             return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -602,9 +621,11 @@ async function fetchNature() {
                         '<span class="wkm-name">' + esc(p.name) + '</span>' +
                         '<span class="wkm-bar">' + segs + '</span>' +
                         (n > GOAL ? '<span class="wkm-extra">+' + (n - GOAL) + '</span>' : '') +
+                        '<span class="wkm-dot"></span>' +
                         '</span>';
                 }).join('');
-                box.classList.add('ready');
+                card.classList.add('ready');
+                document.body.classList.add('has-wk');
             } catch (e) {
                 console.warn('Workout status failed:', e);
             }
