@@ -1,0 +1,298 @@
+---
+layout: default
+title: Parents
+---
+
+<style>
+  #pb-root {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 88px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: #0B0C10;
+    background-image: radial-gradient(ellipse at 50% 0%, #1a1a2e 0%, #0B0C10 70%);
+    color: #C5C6C7; font-family: 'Segoe UI', system-ui, sans-serif;
+    padding: 20px 16px;
+  }
+  #pb-root [hidden] { display: none !important; }
+  #pb-root button { font-family: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  #pb-root h1 {
+    color: #66FCF1; font-size: 1.6rem; text-align: center; letter-spacing: 1px;
+    text-shadow: 0 0 20px rgba(102,252,241,0.4);
+  }
+
+  /* ── PIN screen ── */
+  #pb-lock { max-width: 320px; margin: 8vh auto 0; text-align: center; }
+  #pb-lock .pb-icon { font-size: 2.6rem; margin-bottom: 8px; }
+  #pb-lock p { margin: 10px 0 18px; opacity: 0.8; }
+  #pb-pin {
+    width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #45A29E;
+    background: #1F2833; color: #fff; font-size: 1.6rem; text-align: center; letter-spacing: 8px;
+  }
+  #pb-remember-row {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin: 14px 0; font-size: 0.95rem; min-height: 32px; cursor: pointer;
+  }
+  #pb-remember { width: 20px; height: 20px; accent-color: #45A29E; }
+  #pb-go {
+    width: 100%; min-height: 50px; border: none; border-radius: 30px;
+    background: #66FCF1; color: #0B0C10; font-size: 1.05rem; font-weight: 700;
+  }
+  #pb-go:disabled { opacity: 0.5; }
+  #pb-pin-msg { min-height: 1.4em; margin-top: 12px; color: #ff9b9b; }
+
+  /* ── Bucks screen ── */
+  #pb-main { max-width: 1100px; margin: 0 auto; }
+  #pb-status { min-height: 1.5em; margin: 6px 0 12px; text-align: center; font-size: 0.95rem; color: #66FCF1; }
+  #pb-status.error { color: #ff9b9b; }
+  #pb-kids { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .pb-card {
+    background: #1F2833; border: 1px solid #45A29E; border-radius: 16px; padding: 16px;
+    box-shadow: 0 0 20px rgba(69,162,158,0.15);
+  }
+  .pb-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .pb-name { font-size: 1.3rem; font-weight: 700; color: #fff; }
+  .pb-total { font-size: 1.8rem; font-weight: 900; color: #66FCF1; }
+  .pb-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pb-add {
+    min-height: 58px; border-radius: 12px; border: 1px solid rgba(255,215,0,0.45);
+    background: rgba(255,215,0,0.12); color: #FFD700; font-size: 1.2rem; font-weight: 800;
+  }
+  .pb-add:active { background: rgba(255,215,0,0.35); }
+  .pb-undo {
+    margin-top: 10px; width: 100%; min-height: 44px; border-radius: 12px;
+    background: none; border: 1px solid rgba(255,255,255,0.2); color: #C5C6C7; font-size: 0.95rem;
+  }
+  .pb-undo:disabled { opacity: 0.35; cursor: default; }
+  #pb-lock-now {
+    display: block; margin: 18px auto 8px; min-height: 44px; padding: 0 24px; border-radius: 30px;
+    background: none; border: 1px solid rgba(255,255,255,0.25); color: #C5C6C7; font-size: 0.95rem;
+  }
+</style>
+
+<div id="pb-root">
+  <form id="pb-lock" autocomplete="off">
+    <div class="pb-icon">🔒</div>
+    <h1>Parents only</h1>
+    <p>Enter the parent PIN.</p>
+    <input id="pb-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Parent PIN">
+    <label id="pb-remember-row"><input id="pb-remember" type="checkbox"> Keep unlocked on this phone</label>
+    <button id="pb-go" type="submit">Unlock</button>
+    <div id="pb-pin-msg" role="alert"></div>
+  </form>
+
+  <div id="pb-main" hidden>
+    <h1>⭐ Give Space Bucks</h1>
+    <div id="pb-status" role="status"></div>
+    <div id="pb-kids"></div>
+    <button id="pb-lock-now" type="button">🔒 Lock this page</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var SHEET_ID   = '1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU';
+  var PROXY_BASE = 'https://sheets-proxy.brandonhorn.workers.dev';
+  var AMOUNTS    = [5, 10, 25, 50];
+
+  /* The PIN itself is not in this file, only a salted, slow-to-guess hash of it.
+   * This keeps the kids out of the page. It doesn't protect the Sheet, because the
+   * proxy accepts writes from any page on this site. */
+  var PIN_SALT  = 'a13aa5da88f84d90a3cd897ca25b3e01';
+  var PIN_HASH  = '5ad07274790272f87dbd4c3d0dfb87748e789bb730bf479036049c8c4083d591';
+  var PIN_ITER  = 600000;
+  var KEEP_KEY  = 'parentUnlock';
+  var TRIES_KEY = 'parentPinTries';
+  var MAX_TRIES = 5, WAIT_MS = 60000;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var totals = {};              // kid name → balance shown on screen
+  var undo   = {};              // kid name → amounts given on this visit, newest last
+  var queue  = Promise.resolve(); // saves run one at a time so quick taps all count
+  var waiting = 0;
+
+  /* ── PIN ── */
+  async function hashPin(pin) {
+    var enc = new TextEncoder();
+    var key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(PIN_SALT), iterations: PIN_ITER }, key, 256);
+    return Array.from(new Uint8Array(bits)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function readTries() {
+    try { return JSON.parse(localStorage.getItem(TRIES_KEY)) || { n: 0, until: 0 }; }
+    catch (e) { return { n: 0, until: 0 }; }
+  }
+
+  $('pb-lock').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var input = $('pb-pin'), msg = $('pb-pin-msg'), go = $('pb-go');
+    if (go.disabled || !input.value) return;
+    var tries = readTries();
+    if (Date.now() < tries.until) { msg.textContent = 'Too many tries. Wait a minute, then try again.'; return; }
+    go.disabled = true; go.textContent = 'Checking…'; msg.textContent = '';
+    try {
+      if (await hashPin(input.value) === PIN_HASH) {
+        localStorage.removeItem(TRIES_KEY);
+        if ($('pb-remember').checked) localStorage.setItem(KEEP_KEY, PIN_HASH);
+        unlock();
+      } else {
+        tries.n += 1;
+        if (tries.n >= MAX_TRIES) tries = { n: 0, until: Date.now() + WAIT_MS };
+        localStorage.setItem(TRIES_KEY, JSON.stringify(tries));
+        msg.textContent = tries.until > Date.now()
+          ? 'Too many tries. Wait a minute, then try again.' : 'That PIN isn’t right.';
+      }
+    } catch (err) {
+      console.error(err);
+      msg.textContent = 'Couldn’t check the PIN on this device.';
+    }
+    input.value = '';
+    go.disabled = false; go.textContent = 'Unlock';
+  });
+
+  $('pb-lock-now').addEventListener('click', function () {
+    localStorage.removeItem(KEEP_KEY);
+    $('pb-main').hidden = true;
+    $('pb-lock').hidden = false;
+    $('pb-remember').checked = false;
+    $('pb-pin-msg').textContent = '';
+  });
+
+  function unlock() {
+    $('pb-lock').hidden = true;
+    $('pb-main').hidden = false;
+    loadKids();
+  }
+
+  /* ── Sheet access, through the same proxy as the Chores page ── */
+  async function sheets(method, range, qi, values) {
+    var url = PROXY_BASE + '?path=' + encodeURIComponent('/' + SHEET_ID + '/values/' + range);
+    if (qi) url += '&qi=' + encodeURIComponent(qi);
+    var opts = { method: method, cache: 'no-store' };
+    if (values) {
+      opts.headers = { 'Content-Type': 'application/json' };
+      opts.body = JSON.stringify({ values: values });
+    }
+    var r = await fetch(url, opts);
+    if (!r.ok) throw new Error(method + ' ' + range + ' failed: ' + r.status);
+    return r.json();
+  }
+
+  function colLetter(i) {
+    var s = '';
+    for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s;
+    return s;
+  }
+
+  async function readKids() {
+    var rows = (await sheets('GET', 'Kids')).values || [];
+    var hdr = (rows[0] || []).map(function (h) { return String(h).trim(); });
+    var n = hdr.indexOf('Name'), b = hdr.indexOf('Total Bucks');
+    if (n < 0 || b < 0) throw new Error('Kids tab is missing Name or Total Bucks');
+    return rows.slice(1).map(function (r, i) {
+      return { name: String(r[n] || '').trim(), bucks: parseInt(r[b], 10) || 0, cell: 'Kids!' + colLetter(b) + (i + 2) };
+    }).filter(function (k) { return k.name; });
+  }
+
+  async function saveBucks(name, delta, action) {
+    var kid = (await readKids()).find(function (k) { return k.name === name; });
+    if (!kid) throw new Error(name + ' is not in the Kids tab');
+    var total = Math.max(0, kid.bucks + delta);
+    await sheets('PUT', kid.cell, 'valueInputOption=RAW', [[total]]);
+    var when = new Date().toLocaleString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+    });
+    /* The bucks are already saved here, so a log failure must not look like a failed save */
+    try {
+      await sheets('POST', 'Log!A1:append', 'valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
+        [[when, name, action, 'From parents page', delta]]);
+    } catch (e) { console.error('Log entry failed:', e); }
+    return total;
+  }
+
+  /* ── Screen ── */
+  function status(text, isError) {
+    $('pb-status').textContent = text;
+    $('pb-status').className = isError ? 'error' : '';
+  }
+
+  async function loadKids() {
+    status('Loading…');
+    try {
+      var kids = await readKids();
+      totals = {};
+      $('pb-kids').textContent = '';
+      kids.forEach(function (k) { totals[k.name] = k.bucks; $('pb-kids').appendChild(card(k.name)); refresh(k.name); });
+      status('');
+    } catch (e) {
+      console.error(e);
+      status('Couldn’t load the balances. Check the connection and reopen this page.', true);
+    }
+  }
+
+  function card(name) {
+    var el = document.createElement('div');
+    el.className = 'pb-card'; el.dataset.kid = name;
+    el.innerHTML = '<div class="pb-top"><span class="pb-name"></span><span class="pb-total"></span></div>' +
+      '<div class="pb-btns"></div><button type="button" class="pb-undo"></button>';
+    el.querySelector('.pb-name').textContent = name;
+    AMOUNTS.forEach(function (n) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pb-add'; b.textContent = '+' + n;
+      b.setAttribute('aria-label', 'Give ' + name + ' ' + n + ' space bucks');
+      b.addEventListener('click', function () { give(name, n); });
+      el.querySelector('.pb-btns').appendChild(b);
+    });
+    el.querySelector('.pb-undo').addEventListener('click', function () { takeBack(name); });
+    return el;
+  }
+
+  function refresh(name) {
+    var el = Array.from(document.querySelectorAll('.pb-card')).find(function (c) { return c.dataset.kid === name; });
+    if (!el) return;
+    var list = undo[name] || [], u = el.querySelector('.pb-undo');
+    el.querySelector('.pb-total').textContent = totals[name] + ' ⭐';
+    u.disabled = !list.length;
+    u.textContent = list.length ? '↩ Undo +' + list[list.length - 1] : '↩ Undo';
+  }
+
+  function change(name, delta, action, doneText, onFail) {
+    totals[name] = Math.max(0, totals[name] + delta);
+    refresh(name);
+    status('Saving…');
+    waiting++;
+    queue = queue.then(async function () {
+      try {
+        var saved = await saveBucks(name, delta, action);
+        waiting--;
+        if (!waiting) { totals[name] = saved; status(doneText); }
+      } catch (e) {
+        console.error(e);
+        waiting--;
+        totals[name] = Math.max(0, totals[name] - delta);
+        onFail();
+        status('That didn’t save for ' + name + '. Please try again.', true);
+      }
+      refresh(name);
+    });
+  }
+
+  function give(name, n) {
+    (undo[name] = undo[name] || []).push(n);
+    change(name, n, 'Parent Bonus', '+' + n + ' for ' + name + ' saved ⭐', function () {
+      undo[name].splice(undo[name].lastIndexOf(n), 1);
+    });
+  }
+
+  function takeBack(name) {
+    var n = (undo[name] || []).pop();
+    if (!n) return;
+    change(name, -n, 'UNDO Parent Bonus', 'Took back ' + n + ' from ' + name, function () { undo[name].push(n); });
+  }
+
+  /* Don't let someone leave with a tap still saving */
+  window.addEventListener('beforeunload', function (e) { if (waiting) e.preventDefault(); });
+
+  if (localStorage.getItem(KEEP_KEY) === PIN_HASH) unlock();
+})();
+</script>

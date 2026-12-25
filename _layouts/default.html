@@ -70,6 +70,9 @@
         }
 
 
+        /* Links that only appear in the phone "More" menu */
+        .nav-links a.nav-menu-only { display: none; }
+
         /* ── "More" button + menu — only used on phones ── */
         .nav-more { display: none; position: relative; }
         .nav-more-btn {
@@ -160,6 +163,9 @@
             {% if site.show_workouts %}
             <a href="{{ site.baseurl }}/workouts" class="nav-extra">💪 Workouts</a>
             {% endif %}
+            {% if site.show_parents %}
+            <a href="{{ site.baseurl }}/parents" class="nav-extra nav-menu-only">🔒 Parents</a>
+            {% endif %}
             <div class="nav-more" id="nav-more">
                 <button type="button" class="nav-more-btn" id="nav-more-btn" aria-haspopup="true" aria-expanded="false">More ▴</button>
                 <div class="nav-more-menu" id="nav-more-menu"></div>
@@ -190,7 +196,7 @@
             if (!extra.length) { more.style.setProperty('display', 'none', 'important'); return; }
             extra.forEach(function(a) {
                 var copy = a.cloneNode(true);
-                copy.classList.remove('nav-extra');
+                copy.classList.remove('nav-extra', 'nav-menu-only');
                 menu.appendChild(copy);
                 if (a.classList.contains('active')) btn.classList.add('active');
             });
