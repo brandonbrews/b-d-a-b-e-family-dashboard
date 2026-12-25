@@ -213,9 +213,6 @@ title: Chores
 <script>
   /* ── CONFIG ── */
   var SHEET_ID    = '1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU';
-  var CSV_KIDS    = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRCxQfzCvX23raHww47T93p_2KFRS7tbg-jkw6OJd11ZAruY1zSOhp40oAVJfCwTDjlImnDv1fxHGXD/pub?gid=0&single=true&output=csv';
-  var CSV_CHORES  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRCxQfzCvX23raHww47T93p_2KFRS7tbg-jkw6OJd11ZAruY1zSOhp40oAVJfCwTDjlImnDv1fxHGXD/pub?gid=366572312&single=true&output=csv';
-  var CSV_REWARDS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRCxQfzCvX23raHww47T93p_2KFRS7tbg-jkw6OJd11ZAruY1zSOhp40oAVJfCwTDjlImnDv1fxHGXD/pub?gid=1460852569&single=true&output=csv';
 
   /*
    * PROXY_BASE: your Cloudflare Worker URL — no trailing slash.
@@ -238,43 +235,26 @@ title: Chores
    */
   var undoStacks = {};  // kidName → action object
 
-  /* ── CSV parser ── */
-  function parseCSV(text) {
-    var lines = text.trim().split('\n');
-    if (lines.length < 2) return [];
-    var headers = splitCSVLine(lines[0]);
-    return lines.slice(1).map(function(line) {
-      var vals = splitCSVLine(line);
-      var obj  = {};
-      headers.forEach(function(h, i) { obj[h.trim()] = (vals[i]||'').trim(); });
+  /* ── Read a tab as objects keyed by its header row ── */
+  async function readTab(tab) {
+    var rows = (await sheetsGET(tab)).values || [];
+    var headers = (rows[0] || []).map(function(h){ return String(h).trim(); });
+    return rows.slice(1).map(function(r) {
+      var obj = {};
+      headers.forEach(function(h, i) { obj[h] = String(r[i] === undefined ? '' : r[i]).trim(); });
       return obj;
     }).filter(function(row) {
       return Object.values(row).some(function(v){ return v !== ''; });
     });
   }
-  function splitCSVLine(line) {
-    var result=[], current='', inQ=false;
-    for (var i=0; i<line.length; i++) {
-      var ch=line[i];
-      if (ch==='"') { inQ=!inQ; }
-      else if (ch===',' && !inQ) { result.push(current); current=''; }
-      else { current+=ch; }
-    }
-    result.push(current); return result;
-  }
 
   /* ── Load ── */
   async function loadData() {
     try {
-      var [kT, cT, rT] = await Promise.all([
-        fetch(CSV_KIDS   +'&t='+Date.now()).then(function(r){return r.text();}),
-        fetch(CSV_CHORES +'&t='+Date.now()).then(function(r){return r.text();}),
-        fetch(CSV_REWARDS+'&t='+Date.now()).then(function(r){return r.text();})
-      ]);
-      var allChores = parseCSV(cT);
+      var [kids, allChores, rewards] = await Promise.all([readTab('Kids'), readTab('Chores'), readTab('Rewards')]);
       appData = {
-        kids:    parseCSV(kT),
-        rewards: parseCSV(rT),
+        kids:    kids,
+        rewards: rewards,
         chores:  allChores.filter(function(c){
           return String(c['Status']||'').trim().toUpperCase() !== 'TRUE';
         })
@@ -591,6 +571,7 @@ title: Chores
    * ── */
   function proxyURL(rawPath, qi) {
     var url = PROXY_BASE + '?path=' + encodeURIComponent(rawPath);
+    url += '&pin=' + encodeURIComponent(window.familyPin);
     if (qi) url += '&qi=' + encodeURIComponent(qi);
     return url;
   }
@@ -714,8 +695,7 @@ title: Chores
 
   /* ── Auto-refresh chores every 5 min ── */
   setInterval(function(){
-    fetch(CSV_CHORES+'&t='+Date.now()).then(function(r){return r.text();}).then(function(text){
-      var all=parseCSV(text);
+    readTab('Chores').then(function(all){
       appData.chores=all.filter(function(c){return String(c['Status']||'').trim().toUpperCase()!=='TRUE';});
       renderApp();
     }).catch(function(){});

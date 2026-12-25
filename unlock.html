@@ -1,0 +1,94 @@
+---
+title: Unlock
+permalink: /unlock/
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Family PIN</title>
+<link rel="icon" type="image/svg+xml" href="{{ site.baseurl }}/assets/img/favicon.svg">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px;
+    background: #0B0C10 radial-gradient(ellipse at 50% 0%, #1a1a2e 0%, #0B0C10 70%);
+    color: #C5C6C7; font-family: 'Segoe UI', system-ui, sans-serif; text-align: center;
+  }
+  form { width: 100%; max-width: 320px; }
+  h1 { color: #66FCF1; font-size: 1.5rem; }
+  #msg { min-height: 1.4em; margin: 8px 0 14px; }
+  #msg.error { color: #ff9b9b; }
+  #pin {
+    width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #45A29E;
+    background: #1F2833; color: #fff; font-size: 1.7rem; text-align: center; letter-spacing: 10px;
+  }
+  #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+  button { font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #keys button {
+    min-height: 58px; border-radius: 14px; border: 1px solid rgba(69,162,158,0.5);
+    background: #1F2833; color: #fff; font-size: 1.5rem; font-weight: 700;
+  }
+  #keys button:active { background: #45A29E; }
+  #go { width: 100%; min-height: 54px; border: 0; border-radius: 30px; background: #66FCF1; color: #0B0C10; font-size: 1.1rem; font-weight: 700; }
+  #go:disabled { opacity: 0.5; }
+  @media (max-height: 520px) {
+    #keys { grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0; }
+    #keys button { min-height: 44px; }
+    #msg { margin: 2px 0 6px; }
+  }
+</style>
+</head>
+<body>
+<form id="lock" autocomplete="off">
+  <h1>🔒 Family PIN</h1>
+  <p id="msg" role="status">You only need it once on this device.</p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Family PIN">
+  <div id="keys"></div>
+  <button id="go" type="submit">Unlock</button>
+</form>
+<script>
+(function () {
+  /* The PIN is checked by the workout-log worker, which limits wrong guesses.
+     It isn't in this file, because this file is public. */
+  var CHECK = 'https://workout-log.brandonhorn.workers.dev/routines';
+  var BASE = '{{ site.baseurl }}';
+  var pin = document.getElementById('pin'), msg = document.getElementById('msg'), go = document.getElementById('go');
+
+  ['1','2','3','4','5','6','7','8','9','C','0','⌫'].forEach(function (k) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = k;
+    if (k === 'C') b.setAttribute('aria-label', 'Clear');
+    if (k === '⌫') b.setAttribute('aria-label', 'Delete');
+    b.onclick = function () { pin.value = k === 'C' ? '' : k === '⌫' ? pin.value.slice(0, -1) : pin.value + k; };
+    document.getElementById('keys').appendChild(b);
+  });
+
+  function say(text, error) { msg.textContent = text; msg.className = error ? 'error' : ''; }
+
+  /* Go back to the page they asked for, but never to another site */
+  function leave() {
+    var next = new URLSearchParams(location.search).get('next') || '';
+    location.replace(next.indexOf(BASE + '/') === 0 ? next : BASE + '/');
+  }
+
+  document.getElementById('lock').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var value = pin.value.trim();
+    if (!value || go.disabled) return;
+    go.disabled = true; say('Checking…');
+    try {
+      var r = await fetch(CHECK, { headers: { 'X-Pin': value } });
+      if (r.ok) { localStorage.setItem('familyPin', value); leave(); return; }
+      say(r.status === 401 ? 'That PIN isn’t right.' : r.status === 429 ? 'Too many tries. Wait a minute, then try again.' : 'Couldn’t check the PIN. Try again.', true);
+    } catch (err) { say('Couldn’t check the PIN. Check the connection.', true); }
+    pin.value = ''; go.disabled = false;
+  });
+
+  if (localStorage.getItem('familyPin')) leave();
+})();
+</script>
+</body>
+</html>

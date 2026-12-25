@@ -167,6 +167,7 @@ title: Parents
   /* ── Sheet access, through the same proxy as the Chores page ── */
   async function sheets(method, range, qi, values) {
     var url = PROXY_BASE + '?path=' + encodeURIComponent('/' + SHEET_ID + '/values/' + range);
+    url += '&pin=' + encodeURIComponent(window.familyPin);
     if (qi) url += '&qi=' + encodeURIComponent(qi);
     var opts = { method: method, cache: 'no-store' };
     if (values) {

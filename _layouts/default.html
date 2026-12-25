@@ -2,6 +2,23 @@
 <html>
 <head>
     <meta charset="utf-8">
+    <script>
+        /* Family PIN: a device without one goes to /unlock/ before anything here loads.
+           The PIN is saved on the device, so each one is asked only once. */
+        (function () {
+            function lock() {
+                var here = location.pathname + location.search + location.hash;
+                location.replace('{{ site.baseurl }}/unlock/?next=' + encodeURIComponent(here));
+            }
+            window.familyPin = localStorage.getItem('familyPin') || '';
+            if (!window.familyPin) { window.stop(); lock(); return; }
+            /* If the PIN has been changed since, ask for the new one. No connection means no change. */
+            fetch('https://workout-log.brandonhorn.workers.dev/routines', { headers: { 'X-Pin': window.familyPin } })
+                .then(function (r) { if (r.status === 401) { localStorage.removeItem('familyPin'); lock(); } })
+                .catch(function () {});
+        })();
+    </script>
+    <meta name="robots" content="noindex">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ page.title }} | {{ site.family_name }}</title>
     <link rel="icon" type="image/svg+xml" href="{{ site.baseurl }}/assets/img/favicon.svg">

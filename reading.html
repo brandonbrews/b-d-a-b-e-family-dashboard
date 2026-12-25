@@ -166,6 +166,7 @@ permalink: /reading/
 
   function proxyURL(rawPath, qi) {
     let url = PROXY_BASE + "?path=" + encodeURIComponent(rawPath);
+    url += "&pin=" + encodeURIComponent(window.familyPin);
     if (qi) url += "&qi=" + encodeURIComponent(qi);
     return url;
   }
