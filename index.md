@@ -313,9 +313,7 @@ title: Home
 <script>
     /* ── Config from _config.yml ─────────────────────────────────── */
     var CLOUD        = '{{ site.cloudinary_cloud }}';
-    var FOLDER       = '{{ site.cloudinary_folder }}';
-    var FOLDER_BONUS = '{{ site.cloudinary_folder_bonus }}';
-    var TAG          = '{{ site.cloudinary_tag }}';
+    var PHOTOS_API   = '{{ site.photos_api }}';
     var BG_MODES     = {{ site.bg_modes | jsonify }};
     var BASE_URL     = '{{ site.baseurl }}';
 
@@ -383,22 +381,23 @@ title: Home
                   .map(function(o){ return o.r; });
     }
 
-    async function fetchByFolder(folder) {
-        var url  = 'https://res.cloudinary.com/'+CLOUD+'/image/list/'+folder+'.json?cb='+Date.now();
-        var resp = await fetch(url);
-        if (!resp.ok) throw new Error('Cloudinary '+resp.status);
-        var data = await resp.json();
-        return shuffle(data.resources||[]).map(function(r){
-            return 'https://res.cloudinary.com/'+CLOUD
-                 + '/image/upload/q_auto,f_auto,w_2560,c_limit/'
-                 + r.public_id+'.'+r.format;
+    /* The list of photos comes from a service that only answers devices with the family PIN */
+    async function fetchAlbum(album) {
+        var resp = await fetch(PHOTOS_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ site: 'horn', album: album, pin: window.familyPin })
+        });
+        if (!resp.ok) throw new Error('Photo list ' + resp.status);
+        return shuffle((await resp.json()).photos).map(function(name){
+            return 'https://res.cloudinary.com/'+CLOUD+'/image/upload/q_auto,f_auto,w_2560,c_limit/'+name;
         });
     }
 
-    async function loadPhotos(folder) {
+    async function loadPhotos(album) {
         try {
-            var urls = await fetchByFolder(folder);
-            if (!urls.length) throw new Error('No photos in '+folder);
+            var urls = await fetchAlbum(album);
+            if (!urls.length) throw new Error('No photos in '+album);
             photoUrls    = urls;
             currentIndex = 0;
             applyBackground(photoUrls[0]);
@@ -552,8 +551,8 @@ async function fetchNature() {
             indicator.classList.remove('visible');
         }
 
-        if      (mode === 'family') { loadPhotos(FOLDER); }
-        else if (mode === 'bonus')  { loadPhotos(FOLDER_BONUS); }
+        if      (mode === 'family') { loadPhotos('main'); }
+        else if (mode === 'bonus')  { loadPhotos('bonus'); }
         else if (mode === 'nature') { fetchNature(); }
         else if (mode === 'crest')  {
             buildCrestDots();
