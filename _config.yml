@@ -27,9 +27,9 @@ weather_label_2:   "WASHINGTON"
 
 # ── Cloudinary ───────────────────────────────
 cloudinary_cloud:             "dybmaxwvb"
-cloudinary_folder:            "DBABE"
-cloudinary_folder_bonus:      "DBABE-bonus-album"
-cloudinary_tag:               "DBABE"
+photos_api:                   "https://sheets-proxy.brandonhorn.workers.dev/photos"   # lists the albums, once a device has the PIN
+cloudinary_main_label:        "Family album"
+cloudinary_bonus_label:       "Bonus album"
 
 # ── Background options ───────────────────────
 # Controls which buttons appear — and in what order.
