@@ -89,13 +89,32 @@ permalink: /learn/
   async function readTab(tab){const r=await fetch(proxyURL(`/${SHEET_ID}/values/${tab}!A:Z`));if(!r.ok)throw new Error(tab+" "+r.status);return (await r.json()).values||[]}
   function objs(v){if(!v.length)return[];const k=v[0].map(x=>String(x).trim().toLowerCase());
     return v.slice(1).filter(r=>r.some(x=>String(x).trim())).map(r=>Object.fromEntries(k.map((key,i)=>[key,String(r[i]==null?"":r[i]).trim()])))}
+  // Items kept in this repo: books in learn-extras.csv (same columns as LearningLibrary), and STEM kits
+  // from the Play page's board-games.csv that have a category in the "learn" column.
+  // A LearningLibrary row with the same ID wins, so set Active to FALSE there to hide one.
+  function parseCSV(t){const rows=[];let r=[],c="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];
+      if(q){if(ch!=='"')c+=ch;else if(t[i+1]==='"'){c+='"';i++}else q=false}
+      else if(ch==='"')q=true;else if(ch===","){r.push(c);c=""}else if(ch==="\n"){r.push(c);rows.push(r);r=[];c=""}else if(ch!=="\r")c+=ch}
+    if(c||r.length){r.push(c);rows.push(r)}return rows}
+  async function readCSV(name){try{const r=await fetch(BASE+"/assets/data/"+name);if(!r.ok)throw new Error(name+" "+r.status);return objs(parseCSV(await r.text()))}catch(e){console.error(e);return[]}}
+  function kitItem(o){
+    const who=o.who.split("|"),needs=o["needs"]||"",type=o.type.replace("STEM: ","");
+    return {id:"KIT-"+o.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),title:o.name,category:o.learn,type:"Kit",url:"",
+      icon:{"Circuits & electronics":"💡","Robots & coding":"🤖","Building":"🔧","Science & making":"🧪"}[type]||"",
+      who:who.includes("Asa")&&who.includes("Bowden")?"Both":who.includes("Bowden")?"Bowden":"Asa",minutes:o.minutes||"30",
+      mode:/grown-up/i.test(needs)?"With parent":"Solo",description:o.notes+(needs?" You'll need: "+needs+".":""),active:"TRUE"}}
+  async function repoItems(){const [extras,games]=await Promise.all([readCSV("learn-extras.csv"),readCSV("board-games.csv")]);
+    return extras.concat(games.filter(o=>o.learn).map(kitItem))}
   async function appendLog(rows){const r=await fetch(proxyURL(`/${SHEET_ID}/values/${LOG_TAB}!A1:append`,"valueInputOption=RAW&insertDataOption=INSERT_ROWS"),
     {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({values:rows})});if(!r.ok)throw new Error("append "+r.status)}
   const toLog=r=>({kid:r.kid,id:r.resourceid,category:r.category,minutes:+r.minutes||0,t:Date.parse(r.timestamp)||0});
 
   async function load(){
     try{
-      lib=objs(await readTab(LIB_TAB)).filter(r=>r.title);
+      const extra=repoItems();
+      lib=objs(await readTab(LIB_TAB));
+      const ids=new Set(lib.map(r=>r.id));
+      lib=lib.concat((await extra).filter(r=>!ids.has(r.id))).filter(r=>r.title);
       log=objs(await readTab(LOG_TAB)).map(toLog);
       return true;
     }catch(e){console.error(e);$("#prog").textContent="Could not load the Learn tabs. Check that LearningLibrary and LearningLog exist in the Sheet.";return false}
