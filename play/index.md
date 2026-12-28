@@ -9,7 +9,7 @@ permalink: /play/
   max-height:calc(100vh - 96px);overflow-y:auto} /* adjust 96px to your nav height */
 .play *{box-sizing:border-box}
 .sub{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px}
-.sub button{flex:1 1 200px;min-height:84px;display:flex;align-items:center;justify-content:center;gap:12px;
+.sub button{flex:1 1 170px;min-height:84px;display:flex;align-items:center;justify-content:center;gap:12px;
   font-family:inherit;font-weight:800;font-size:26px;color:#fff;background:var(--ink);border:3px solid var(--c);
   border-radius:18px;cursor:pointer;backdrop-filter:blur(8px)}
 .sub button .e{font-size:38px}
@@ -59,6 +59,9 @@ permalink: /play/
 @media(max-width:700px){.home{grid-template-columns:1fr}}
 .hcard{background:var(--ink);border:3px solid var(--c);border-radius:22px;padding:18px;color:#fff;text-align:left;cursor:pointer;
   font-family:inherit;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:12px;min-height:340px}
+.hcard.wide{grid-column:1/-1;min-height:0}
+.hcard.wide .mos{grid-template-columns:repeat(8,1fr)}
+@media(max-width:1000px){.hcard.wide .mos{grid-template-columns:repeat(4,1fr)}}
 .hcard:active{background:var(--c);color:#111}
 .hcard h3{margin:0;font-size:34px;display:flex;align-items:center;gap:12px}
 .hcard .n{margin-left:auto;font-size:20px;font-weight:600;opacity:.85}
@@ -192,7 +195,12 @@ function legoItems(rows) {
 
 /* ---------- Board games (data: assets/data/board-games.csv) ---------- */
 const KIND_EMOJI = { "Co-op": "🤝", "Playing cards": "🃏", "Stacking & dexterity": "🏗️", "Puzzles & logic": "🧩", "Learning games": "🧠",
-  "Classics & little kids": "🎲", "Fast & silly": "🤪", "Strategy & building": "♟️", "Gadgets & STEM": "🔧" };
+  "Classics & little kids": "🎲", "Fast & silly": "🤪", "Strategy & building": "♟️", "Circuits & electronics": "💡", "Robots & coding": "🤖", "Building": "🔧", "Science & making": "🧪" };
+const STEM = "STEM: "; // rows whose type starts with this go in the STEM kits section
+let gamesReq;           // board games and STEM kits share one file, loaded once
+const gameRows = stem => (gamesReq ||= loadRows(GAMES_URL)).then(rows => rows
+  .filter(o => (o.type || "").startsWith(STEM) === stem)
+  .map(o => stem ? { ...o, type: o.type.slice(STEM.length) } : o));
 const slug = x => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /* ---------- Drawn hands for standard-deck games (no box art) ---------- */
 /* Start of the game's slug -> cards, as rank + suit (s, h, d, c). Unlisted games get DEFAULT_HAND. */
@@ -284,7 +292,7 @@ const CATS = {
              { key: "size", label: "Build size", opts: [["Quick", "Quick (under 100 pieces)"], ["Medium", "Medium"], ["Big", "Big project (400+)"]] },
              { key: "theme", label: "Theme", opts: uniq(it, "theme") }] },
   games: { noun: "games", label: "Board games", emoji: "🎲", color: "var(--blue)", items: null,
-           load: async () => gameItems(await loadRows(GAMES_URL)),
+           load: async () => gameItems(await gameRows(false)),
            empty: "No board games found. Check assets/data/board-games.csv.",
            filters: it => [
              { key: "who", label: "Who's playing", opts: [["Elara", "Elara"], ["Bowden", "Bowden"], ["Asa", "Asa"], ["Family", "Whole family"]] },
@@ -294,7 +302,13 @@ const CATS = {
   indoors: { noun: "ideas", label: "Indoors", emoji: "🛋️", color: "#8E5BD9", items: IN, load: async () => IN,
            filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] },
   out:   { noun: "ideas", label: "Outdoors", emoji: "🌳", color: "var(--green)", items: OUT, load: async () => OUT,
-           filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] }
+           filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] },
+  stem:  { noun: "kits", label: "STEM kits", emoji: "🔬", color: "#12A5A0", items: null, wide: true,
+           load: async () => gameItems(await gameRows(true)),
+           empty: "No STEM kits found. Check assets/data/board-games.csv.",
+           filters: it => [
+             { key: "who", label: "Who's building", opts: [["Bowden", "Bowden"], ["Asa", "Asa"]] },
+             { key: "type", label: "Kind", opts: uniq(it, "type") }] }
 };
 const state = { cat: "home", sel: {}, last: null, loaded: null };
 Object.keys(CATS).forEach(c => state.sel[c] = {});
@@ -367,9 +381,9 @@ function renderHome() {
   const body = $("#body"); body.textContent = ""; $("#count").textContent = "";
   const wrap = h("div", { class: "home" });
   Object.entries(CATS).forEach(([id, c]) => {
-    if (c.items && c.items.length && !c.sample) c.sample = [...c.items].sort(() => Math.random() - .5).slice(0, 4);
+    if (c.items && c.items.length && !c.sample) c.sample = [...c.items].sort(() => Math.random() - .5).slice(0, c.wide ? 8 : 4);
     const sm = c.sample || [];
-    wrap.append(h("button", { class: "hcard", style: `--c:${c.color}`, onclick: () => show(id) },
+    wrap.append(h("button", { class: c.wide ? "hcard wide" : "hcard", style: `--c:${c.color}`, onclick: () => show(id) },
       h("h3", {}, h("span", {}, c.emoji), c.label, h("span", { class: "n" }, c.items ? `${c.items.length} ${c.noun}` : "Loading…")),
       h("div", { class: "mos" }, sm.map(it => h("div", { class: "mc" }, mkImg(it.thumbs, it.emoji, "m"), h("span", {}, it.title))))));
   });
