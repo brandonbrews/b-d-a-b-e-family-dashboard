@@ -29,8 +29,9 @@ permalink: /play/
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .tile{background:#fff;color:#111;border-radius:14px;overflow:hidden;cursor:pointer;border:4px solid transparent;
   display:flex;flex-direction:column;padding:0;text-align:left;font-family:inherit}
-.tile .thumb{aspect-ratio:4/3;display:grid;place-items:center;background:#fff}
+.tile .thumb{position:relative;width:100%;aspect-ratio:4/3;display:grid;place-items:center;background:#fff}
 .thumb img{width:100%;height:100%;object-fit:contain}
+.tile .thumb img{position:absolute;inset:0}
 .ph{font-size:64px}
 .tile .t{padding:8px 10px;font-weight:700;font-size:16px;line-height:1.2;background:#eee9ff;flex:1}
 .tile.hot{border-color:var(--yellow);transform:scale(1.05);box-shadow:0 0 0 4px var(--yellow);position:relative;z-index:2}
@@ -193,15 +194,46 @@ function legoItems(rows) {
 const KIND_EMOJI = { "Co-op": "🤝", "Playing cards": "🃏", "Stacking & dexterity": "🏗️", "Puzzles & logic": "🧩", "Learning games": "🧠",
   "Classics & little kids": "🎲", "Fast & silly": "🤪", "Strategy & building": "♟️", "Gadgets & STEM": "🔧" };
 const slug = x => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/* ---------- Drawn hands for standard-deck games (no box art) ---------- */
+/* Start of the game's slug -> cards, as rank + suit (s, h, d, c). Unlisted games get DEFAULT_HAND. */
+const DEFAULT_HAND = "As Kh Qc Jd";
+const HANDS = {
+  "cribbage": "5h 5c 5d Js", "poker": "10h Jh Qh Kh Ah", "gin-rummy": "7d 8d 9d 10d", "german-whist": "Ac Kd Qs Jh",
+  "gops": "Ad 2d 3d 4d 5d", "spit": "5s 6h 7c 8d", "speed": "9c 8h 7s 6d", "cuttle": "8c Jd Qh Ks",
+  "hearts": "2h 7h Kh Qs", "spades": "Js Qs Ks As", "crazy-eights": "8s 8h 8c 8d", "golf": "Kc Kh 2s 2d",
+  "rummy-500": "9s 10s Js Qs", "royal-casino": "Ah 2s 10d", "trash": "Ac 2h 3s 4d 5c", "palace": "2h 10s 2c 10d",
+  "egyptian-rat-screw": "Jc Qd Ks Ah"
+};
+const SUIT = { // drawn as shapes so they don't depend on the Pi's fonts; each fits a 100x100 box
+  h: "M50 92C20 66 6 50 6 31 6 16 17 7 29 7c9 0 17 5 21 14C54 12 62 7 71 7c12 0 23 9 23 24 0 19-14 35-44 61z",
+  d: "M50 4 86 50 50 96 14 50z",
+  s: "M50 5C62 24 93 38 93 60c0 13-9 21-20 21-8 0-14-4-18-10 1 10 5 18 11 24H34c6-6 10-14 11-24-4 6-10 10-18 10C16 81 7 73 7 60 7 38 38 24 50 5z",
+  c: "M50 5a21 21 0 0 1 17 33 21 21 0 1 1-12 34c1 9 5 17 11 23H34c6-6 10-14 11-23A21 21 0 1 1 33 38 21 21 0 0 1 50 5z"
+};
+function cardArt(name) {
+  const key = Object.keys(HANDS).find(k => slug(name).startsWith(k));
+  const hand = (key ? HANDS[key] : DEFAULT_HAND).split(" ");
+  const cards = hand.map((c, i) => {
+    const r = c.slice(0, -1), u = c.slice(-1), col = u === "h" || u === "d" ? "#C8102E" : "#1B1B1F";
+    const pip = (x, y, z) => `<path transform="translate(${x} ${y}) scale(${z})" fill="${col}" d="${SUIT[u]}"/>`;
+    return `<g transform="rotate(${(i - (hand.length - 1) / 2) * Math.min(12, 38 / (hand.length - 1))} 200 420)"><rect x="133" y="52" width="134" height="190" rx="12" fill="#fff" stroke="#8b8b99" stroke-width="2"/>`
+      + `<text x="157" y="88" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="${r === "10" ? 30 : 36}"${r === "10" ? ' textLength="32"' : ""} fill="${col}">${r}</text>`
+      + pip(145, 95, .24) + pip(168, 122, .74) + `</g>`;
+  }).join("");
+  return "data:image/svg+xml," + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1200" height="900"><rect width="400" height="300" fill="#1E6B47"/>${cards}</svg>`);
+}
+const local = u => u.startsWith("/") ? BASE + u : u; // pictures stored in this repo
 function gameItems(rows) {
   return rows.filter(o => o.name).map(o => {
     const mn = parseInt(o["min players"]) || 1, mx = parseInt(o["max players"]) || mn;
     const who = (o.who || "").split("|").filter(Boolean), m = parseInt(o.minutes) || 0;
     const cld = GAMES_PHOTO_FOLDER && CLOUD ? `https://res.cloudinary.com/${CLOUD}/image/upload/f_auto,q_auto,c_fit,w_W/${GAMES_PHOTO_FOLDER}/${slug(o.name)}` : "";
+    const art = o.type === "Playing cards" ? [cardArt(o.name)] : [];
     return {
       id: o.name, title: o.name, emoji: KIND_EMOJI[o.type] || "🎲", sub: o.detail || o.type, desc: o.notes || "",
-      thumbs: o.thumb ? [o.thumb] : o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_500")] : [],
-      imgs: o.photo ? [o.photo] : cld ? [cld.replace("w_W", "w_1400")] : [],
+      thumbs: o.thumb ? [local(o.thumb)] : o.photo ? [local(o.photo)] : cld ? [cld.replace("w_W", "w_500"), ...art] : art,
+      imgs: o.photo ? [local(o.photo)] : cld ? [cld.replace("w_W", "w_1400"), ...art] : art,
       facts: [["Players", o.players || (mn === mx ? mn : `${mn}–${mx}`)], o["play time"] ? ["Play time", o["play time"]] : null,
               o.age ? ["Ages", o.age] : null, who.length ? ["Good for", who.map(w => w === "Family" ? "Whole family" : w).join(", ")] : null,
               o.needs ? ["You'll need", o.needs] : null],
