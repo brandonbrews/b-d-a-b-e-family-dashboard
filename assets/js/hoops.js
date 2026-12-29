@@ -10,9 +10,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nice = (d, o = { month: 'short', day: 'numeric' }) => Rules.parse(d).toLocaleDateString('en-US', o);
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage can be off: the page still works until it closes */ } } };
 const old = store.get(UI), learnKid = (() => { try { return localStorage.getItem('learnKid'); } catch { return null; } })();
-let ui = { kid: KIDS[0], tab: 'practice', chart: 'wall', drill: null, shots: [], score: {}, typed: false, day: today(), ...(old?.day === today() ? old : { chart: old?.chart || 'wall' }) };
+let ui = { kid: KIDS[0], tab: 'practice', chart: 'wall', drill: null, shots: [], score: {}, typed: false, skip: 0, day: today(), ...(old?.day === today() ? old : { chart: old?.chart || 'wall' }) };
 if (KIDS.includes(learnKid) && !ui.drill) ui.kid = learnKid;
-if (!KIDS.includes(ui.kid)) ui.kid = KIDS[0]; if (ui.drill && !DRILLS[ui.drill]) ui.drill = null; if (!DRILLS[ui.chart]) ui.chart = 'wall'; if (!TABS[ui.tab]) ui.tab = 'practice';
+if (!KIDS.includes(ui.kid)) ui.kid = KIDS[0]; if (ui.drill && !DRILLS[ui.drill]) ui.drill = null; if (!DRILLS[ui.chart]) ui.chart = 'wall'; if (!TABS[ui.tab]) ui.tab = 'practice'; ui.skip = ui.skip | 0;
 let learn = null, paid = [], db = Rules.read([], []), pending = store.get(PENDING) || [], sending = null, sends = 0;
 let timer = 0, clock = null, audio, toastTimer, undo = null, asked = null;
 const save = () => { ui.day = today(); store.set(UI, ui); };
@@ -66,6 +66,23 @@ ${pct ? `<g fill="#14202a" font-weight="800" font-size="34" text-anchor="middle"
 ${pct ? '' : `<path d="${side === 'l' ? 'M52 214Q58 130 104 112' : 'M348 214Q342 130 296 112'}" fill="none" stroke="#14202a" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round"/>`}
 <g transform="translate(${pct ? 200 : side === 'l' ? 48 : 352} 232)"><circle r="21" fill="#e07a2f"/><path d="M-21 0H21M0-21V21M-15-15Q-3 0-15 15M15-15Q3 0 15 15" fill="none" stroke="#3a1d0c" stroke-width="2.5"/></g></svg>`;
 }
+// The other drills: a player in the same room. p player, h head, b ball, g floor marks and arrows.
+const FIGURES = {
+  dribble: '<path class="p" d="M60 30v24M60 54 46 66l2 18M60 54l14 12-2 18M60 34 44 46l-6 8M60 34l14 10-4 10"/><circle class="h" cx="60" cy="19" r="9"/><circle class="b" cx="35" cy="74" r="8"/>',
+  weak: '<path class="p" d="M60 30v24M60 54 46 66l2 18M60 54l14 12-2 18M60 34 46 46l8 6M60 34l16 8 6 10"/><circle class="h" cx="60" cy="19" r="9"/><circle class="b" cx="84" cy="70" r="8"/>',
+  cross: '<path class="p" d="M60 30v24M60 54 44 66l-2 18M60 54l16 12 2 18M60 34 44 44l-6 10M60 34l16 10 6 10"/><path class="g" d="M40 62l20 18 20-18"/><circle class="h" cx="60" cy="19" r="9"/><circle class="b" cx="60" cy="76" r="8"/>',
+  slides: '<path class="p" d="M60 32v20M60 52 42 62l-4 22M60 52l18 10 4 22M60 36 42 42l-10-8M60 36l18 6 10-8"/><path class="g" d="M22 60H8l5-5M8 60l5 5M98 60h14l-5-5M112 60l-5 5"/><circle class="h" cx="60" cy="21" r="9"/>',
+  layup: '<path class="p" d="M58 30v24M58 54l-2 14-2 12M58 54l16-4-2 16M58 34 46 44l-4 8M58 34l12-10 2-12"/><circle class="h" cx="56" cy="19" r="9"/><circle class="b" cx="76" cy="8" r="7"/>',
+  shoot: '<path class="p" d="M52 34v24M52 58l8 12-8 14M52 38l14-8 6-18M52 38l12-2 5-12"/><circle class="h" cx="50" cy="23" r="9"/><circle class="b" cx="84" cy="10" r="8"/>'
+};
+const scene = d => d === 'wall' ? wall() : `<svg class="wall fig" viewBox="0 0 400 270" role="img" aria-label="A player doing ${DRILLS[d].name.toLowerCase()}"><path d="M0 0H400V200H0Z" fill="#e9dcc3"/><path d="M0 0H70L20 200H0Z" fill="#f7efdc"/><path d="M0 200H400V270H0Z" fill="#a8683a"/><path d="M0 200H400M60 200 20 270M160 200 145 270M250 200 265 270M345 200 385 270" stroke="#7d4a26" stroke-width="3"/><g transform="translate(44 18) scale(2.6)">${FIGURES[d]}</g></svg>`;
+// The main spot: a different indoor drill each day, moving on once it's done. The boys start at different drills so they aren't after the same spot.
+const INDOOR = Object.keys(DRILLS).filter(d => !DRILLS[d].court);
+function featured() {
+  const from = Math.round(Rules.parse(today()) / 864e5) + 3 * KIDS.indexOf(ui.kid), done = new Set(kid().log.filter(x => x.day === today()).map(x => x.drill));
+  const turn = INDOOR.map((_, i) => INDOOR[(from + i) % INDOOR.length]), order = [...turn.filter(d => !done.has(d)), ...turn.filter(d => done.has(d))];
+  return order[ui.skip % order.length];
+}
 const recentWall = () => { const w = kid().log.filter(x => x.drill === 'wall').slice(-3), p = s => Math.round(w.reduce((t, x) => t + x[s], 0) / (w.length * 10) * 100); return w.length ? { r: p('r'), l: p('l') } : null; };
 
 const pages = {
@@ -73,8 +90,9 @@ const pages = {
     if (ui.drill) return drillPage();
     const n = Rules.weeks(kid().log)[Rules.monday(today())] || 0, big = kid().targets.week ?? TARGETS.week, left = goalsOf().filter(g => g.state === 'open' && g.id !== 'week' || g.state === 'open' && g.have), next = left.sort((a, b) => b.have / b.need - a.have / a.need)[0];
     const best = d => { const r = kid().log.filter(x => x.drill === d); return r.length ? `Best: ${Math.max(...r.map(Rules.val))}${DRILLS[d].max ? ' of ' + DRILLS[d].max : ''}` : 'Not tried yet'; };
-    const list = court => `<div class="drills">${Object.entries(DRILLS).filter(([k, d]) => k !== 'wall' && !!d.court === court).map(([k, d]) => `<button data-drill="${k}">${d.name}<span>${d.secs ? '30 seconds' : '10 tries'}</span><span>${best(k)}</span></button>`).join('')}</div>`;
-    return `<div class="grid"><section class="card hero wide"><div>${wall()}</div><div><h2>Layup square</h2><p>In the sunroom, 10 shots from each side. Start standing, or take one or two steps.</p><div class="row" style="margin-top:14px"><button class="go" data-drill="wall">Shoot 20</button></div></div></section>
+    const main = featured(), blurb = main === 'wall' ? 'In the sunroom, 10 shots from each side. Start standing, or take one or two steps.' : main === 'layup' ? 'Practice the two steps and the jump, 5 on each side.' : DRILLS[main].how[main === 'slides' ? 1 : 0];
+    const list = court => `<div class="drills">${Object.entries(DRILLS).filter(([k, d]) => k !== main && !!d.court === court).map(([k, d]) => `<button data-drill="${k}">${d.name}<span>${d.secs ? '30 seconds' : '10 tries'}</span><span>${best(k)}</span></button>`).join('')}</div>`;
+    return `<div class="grid"><section class="card hero wide"><div>${scene(main)}</div><div><h2>${DRILLS[main].name}</h2><p>${blurb}</p><p class="small" style="margin-top:6px">${best(main)}</p><div class="row" style="margin-top:14px"><button class="go" data-drill="${main}">${main === 'wall' ? 'Shoot 20' : 'Let’s go'}</button><button data-next>Show another</button></div></div></section>
 <section class="card${n >= big ? ' gold' : ''}"><h2>${n >= big ? 'Big week!' : 'This week'}</h2><p>${n > big ? `${n} practice days` : `${n} of ${big} practice days`}</p>${pips(n, big)}<p class="small">${n >= WEEK ? 'Your weekly run is safe.' : `${WEEK} days keep your weekly run going.`} Any drill counts.</p></section>
 <section class="card"><h2>${next ? 'Closest goal: ' + next.name : 'No open goals'}</h2>${next ? `<p>${count(next)}</p>${meter(next)}<p class="small">${next.text}</p>` : '<p>Every milestone is done. Time for a parent to set new ones.</p>'}</section></div>
 <h2 style="margin:24px 0 10px">Indoor drills</h2>${list(false)}<h2 style="margin:24px 0 4px">On the court</h2><p style="margin-bottom:10px">For dry days only. A wet court is slippery.</p>${list(true)}`;
@@ -148,7 +166,7 @@ function log(entry) {
   const who = ui.kid, x = { drill: ui.drill, ts: new Date().toISOString(), ...entry };
   send(Rules.row(x.ts, who, x));
   const won = goalsOf().find(g => g.state === 'waiting' && !was.includes(g.id));
-  leave(); save(); render(true);
+  ui.skip = 0; leave(); save(); render(true);
   toast(won ? `Milestone! ${won.name}. Ask a parent to OK your ${db.pay} space bucks.` : best >= 0 && Rules.val(x) > best ? `New best: ${score(x)}!` : `Logged: ${score(x)}.`, () => remove(who, x));
 }
 const remove = (who, x) => send(Rules.removeRow(new Date().toISOString(), who, x));
@@ -170,9 +188,10 @@ function startClock() {
 root.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
   if ('retry' in s) { view.innerHTML = '<p>Loading…</p>'; load(); }
-  else if (s.kid) { if (s.kid !== ui.kid) { leave(); ui.kid = s.kid; } render(); }
+  else if (s.kid) { if (s.kid !== ui.kid) { leave(); ui.kid = s.kid; ui.skip = 0; } render(); }
   else if (s.tab) { leave(); ui.tab = s.tab; render(true); }
   else if (s.drill) { ui.drill = s.drill; ui.score = {}; ui.typed = false; render(true); }
+  else if ('next' in s) { ui.skip++; render(); q('[data-next]').focus({ preventScroll: true }); }
   else if ('quit' in s) { leave(); render(true); }
   else if ('start' in s) return startClock();
   else if ('stop' in s) { clearInterval(timer); clock = null; render(true); }

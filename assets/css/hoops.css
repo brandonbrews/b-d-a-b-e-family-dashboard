@@ -106,3 +106,7 @@
 }
 
 #hoops footer a{color:var(--teal);min-height:44px;display:inline-flex;align-items:center}
+#hoops .fig .p{fill:none;stroke:#14202a;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+#hoops .fig .h{fill:#14202a}
+#hoops .fig .b{fill:#e07a2f;stroke:#3a1d0c;stroke-width:1.2}
+#hoops .fig .g{fill:none;stroke:#1fa39b;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
