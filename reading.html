@@ -194,6 +194,8 @@ permalink: /reading/
 
   function proxyURL(rawPath, qi) {
     let url = PROXY_BASE + "?path=" + encodeURIComponent(rawPath);
+    // The Worker requires the family PIN on every Sheets call (set by the layout from localStorage).
+    url += "&pin=" + encodeURIComponent(window.familyPin || "");
     if (qi) url += "&qi=" + encodeURIComponent(qi);
     return url;
   }
