@@ -1,0 +1,108 @@
+/* Hoops Practice (/hoops/). Everything is scoped to #hoops so the dashboard's own nav keeps its look. */
+#hoops{color-scheme:dark;--bg:#0b0c10;--card:#1f2833;--deep:#16202a;--line:#34505a;--ink:#fff;--soft:#c5c6c7;--teal:#66fcf1;--gold:#ffd700;--r:#1fa39b;--l:#e0752d}
+#hoops *{min-width:0}
+#hoops [hidden]{display:none!important}
+#hoops{position:fixed;inset:0 0 88px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg) radial-gradient(ellipse at 50% 0,#1a1a2e 0,var(--bg) 640px) no-repeat;color:var(--soft);font:16px/1.5 'Segoe UI',system-ui,sans-serif}
+#hoops header,#hoops nav,#hoops main,#hoops footer{max-width:1100px;margin:auto;padding-inline:16px}
+#hoops header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-top:18px}
+#hoops h1,#hoops h2,#hoops h3,#hoops b,#hoops strong{color:var(--ink)}
+#hoops h1{margin:0;font-size:32px;line-height:1.05;color:var(--teal)}
+#hoops h2{margin:0 0 10px;font-size:21px;line-height:1.2}
+#hoops h3{margin:0;font-size:17px;line-height:1.25}
+#hoops p{margin:0}
+#hoops button,#hoops input,#hoops select{font:inherit;color:var(--ink)}
+#hoops button{min-height:44px;padding:8px 18px;border:1px solid var(--line);border-radius:12px;background:var(--deep);font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#hoops button:hover{border-color:var(--teal)}
+#hoops button:disabled{opacity:.4;cursor:default}
+#hoops :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#hoops main:focus{outline:0}
+#hoops .go{background:var(--teal);border-color:var(--teal);color:#0b0c10;font-weight:700}
+#hoops #hp-kids{display:flex;gap:10px}
+#hoops #hp-kids button{display:flex;align-items:center;gap:10px;padding:6px 16px 6px 8px;text-align:left;line-height:1.2}
+#hoops #hp-kids img{width:44px;height:44px}
+#hoops #hp-kids span{display:block;font-size:14px;color:var(--gold);font-weight:600}
+#hoops [aria-pressed=true],#hoops [aria-current=page]{border-color:var(--teal)!important;background:#17383f}
+#hoops nav{display:flex;gap:8px;padding-block:16px}
+#hoops nav button{flex:1;padding-inline:6px}
+#hoops .dot{display:inline-block;min-width:22px;margin-left:6px;border-radius:11px;background:var(--gold);color:#0b0c10;font-size:14px;line-height:22px}
+#hoops main{min-height:60vh}
+#hoops .grid{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#hoops .wide{grid-column:1/-1}
+#hoops .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+#hoops .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#hoops .apart{justify-content:space-between}
+#hoops .small{font-size:14px}
+#hoops .big{font-size:44px;line-height:1;font-weight:800;color:var(--ink)}
+#hoops .pips{display:flex;gap:6px;margin:10px 0}
+#hoops .pips i{flex:1;height:12px;border-radius:6px;background:#0b0c10}
+#hoops .pips i.on{background:var(--teal)}
+#hoops .gold .pips i.on,#hoops .gold .fill{background:var(--gold)}
+#hoops .bar{height:12px;border-radius:6px;background:#0b0c10;margin:10px 0;overflow:hidden}
+#hoops .fill{height:100%;background:var(--teal)}
+#hoops .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:center;background:#294250}
+#hoops .wall{width:100%;max-height:300px;display:block}
+#hoops .drills{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#hoops .drills button{display:block;padding:14px 16px;text-align:left;border-radius:14px;background:var(--card)}
+#hoops .drills span{display:block;font-size:14px;font-weight:400;color:var(--soft);margin-top:4px}
+#hoops ol{padding-left:22px;margin:8px 0 14px}
+#hoops .clock{font-size:110px;line-height:1.1;font-weight:800;color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
+#hoops .step{display:flex;gap:10px;justify-content:center;margin:14px 0}
+#hoops .step input{width:130px;height:76px;text-align:center;font-size:40px;font-weight:800;background:#0b0c10;border:1px solid var(--line);border-radius:14px;appearance:textfield}
+#hoops .step input::-webkit-inner-spin-button{display:none}
+#hoops .step button{width:64px;font-size:26px}
+#hoops .shots{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+#hoops .shots i{width:22px;height:22px;border-radius:50%;border:2px solid var(--soft)}
+#hoops .shots i.hit{background:var(--gold);border-color:var(--gold)}
+#hoops .shots i.miss{background:linear-gradient(45deg,transparent 42%,var(--soft) 42% 58%,transparent 58%)}
+#hoops .tap{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#hoops .tap button{min-height:76px;font-size:20px}
+#hoops ul{list-style:none;margin:0;padding:0}
+#hoops .log li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0}
+#hoops .cal{display:grid;grid-template-columns:74px repeat(7,minmax(0,1fr)) 28px;gap:5px;align-items:center;font-size:14px}
+#hoops .cal i{height:30px;border-radius:7px;background:#0b0c10;display:grid;place-items:center;font-style:normal;color:var(--ink)}
+#hoops .cal .on{background:var(--r);color:#08110f;font-weight:700}
+#hoops .cal .now{outline:2px solid var(--gold)}
+#hoops .cal .off{background:none}
+#hoops .cal span{text-align:center}
+#hoops .cal span:first-child,#hoops .cal .wk{text-align:left}
+#hoops select{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--deep);padding:0 12px;max-width:100%}
+#hoops .stats{display:flex;flex-wrap:wrap;gap:8px 30px;margin:12px 0}
+#hoops .stats b{display:block;font-size:28px;line-height:1.1}
+#hoops .stats div{font-size:14px}
+#hoops #hp-chart{position:relative;margin-top:8px}
+#hoops #hp-chart svg{display:block;width:100%;height:220px}
+#hoops #hp-chart text{fill:var(--soft);font-size:13px}
+#hoops #hp-tip{position:absolute;top:0;pointer-events:none;background:#0b0c10;border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:14px;color:var(--ink);white-space:nowrap}
+#hoops .key{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#hoops summary{cursor:pointer;min-height:44px;padding:10px 0}
+#hoops table{width:100%;border-collapse:collapse;font-size:14px}
+#hoops td,#hoops th{text-align:left;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
+#hoops .goal{display:flex;flex-direction:column}
+#hoops .goal .end{margin-top:auto;padding-top:4px}
+#hoops .tag{color:var(--gold);font-weight:700;white-space:nowrap}
+#hoops footer{padding-block:24px 48px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;font-size:14px}
+#hoops footer p{max-width:60ch}
+#hoops #hp-toast{position:fixed;left:50%;bottom:108px;transform:translateX(-50%);width:max-content;max-width:92vw;background:var(--gold);color:#0b0c10;font-weight:600;border-radius:14px;padding:12px 18px;display:flex;gap:12px;align-items:center;z-index:5}
+#hoops #hp-toast:empty{display:none}
+#hoops #hp-toast button{background:#0b0c10;min-height:44px}
+#hoops label{display:block}
+#hoops .num{width:92px;height:44px;border-radius:10px;border:1px solid var(--line);background:#0b0c10;text-align:center}
+#hoops .set li{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+
+@media(max-width:760px){
+#hoops .grid,#hoops .hero{grid-template-columns:minmax(0,1fr)}
+#hoops .drills{grid-template-columns:repeat(2,minmax(0,1fr))}
+#hoops .cal{grid-template-columns:52px repeat(7,minmax(0,1fr)) 24px;gap:4px;font-size:13px}
+}
+
+@media(max-width:480px){
+#hoops #hp-kids{width:100%}
+#hoops #hp-kids button{flex:1}
+#hoops nav{gap:5px}
+#hoops nav button{font-size:15px;padding-inline:2px}
+#hoops .drills button{padding:12px}
+#hoops .clock{font-size:88px}
+#hoops h1{font-size:28px}
+}
+
+#hoops footer a{color:var(--teal);min-height:44px;display:inline-flex;align-items:center}

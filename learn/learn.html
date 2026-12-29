@@ -78,7 +78,7 @@ permalink: /learn/
   const SHEET_ID="1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU";
   const LIB_TAB="LearningLibrary", LOG_TAB="LearningLog";
   const BASE="{{ site.baseurl }}";
-  const CATS={"Math":"➗","Coding":"💻","Reading & Writing":"📚","Science & Nature":"🔬","Spanish":"🗣️","Making":"🛠️","Logic & Games":"♟️","World":"🌎","Art & Music":"🎨"};
+  const CATS={"Math":"➗","Coding":"💻","Reading & Writing":"📚","Science & Nature":"🔬","Spanish":"🗣️","Making":"🛠️","Logic & Games":"♟️","World":"🌎","Art & Music":"🎨","Sports":"🏀"};
 
   const $=s=>document.querySelector("#learn "+s);
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -164,14 +164,15 @@ permalink: /learn/
     current=r;rating=0;const href=r.url?(r.url.startsWith("/")?BASE+r.url:r.url):"";
     const act=href?`<a class="link" href="${esc(href)}" target="_blank" rel="noopener">Open it</a>`:
       same(r.type,"app")?`<p class="desc">Open the <b>${esc(r.title)}</b> app on your Chromebook.</p>`:`<p class="desc">Go do it, then come back and tap I did it.</p>`;
+    const logsItself=r.url==="/hoops/";   // Hoops Practice adds its own LearningLog rows, so don't log it twice
     const opts=[5,10,15,20,25,30,45,60].map(m=>`<option ${m===(+r.minutes||15)?"selected":""}>${m}</option>`).join("");
     $("#dlg").innerHTML=`<div class="ic">${esc(r.icon||emoji(r.category))}</div><h2>${esc(r.title)}</h2>
       <div class="meta">${esc(r.category)} · ${esc(r.type)} · about ${esc(r.minutes)} min · ${esc(r.mode)}</div>
-      <p class="desc">${esc(r.description)}</p><div class="row" style="justify-content:center;margin:14px 0">${act}</div><hr style="opacity:.25">
+      <p class="desc">${esc(r.description)}</p><div class="row" style="justify-content:center;margin:14px 0">${act}</div>${logsItself?'<p class="desc" style="text-align:center">Your drills are logged for you.</p>':`<hr style="opacity:.25">
       <p class="desc"><b>Finished?</b> Minutes: <select id="mins">${opts}</select></p>
-      <div class="stars" id="stars" aria-label="How fun was it?">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">⭐</button>`).join("")}</div>
+      <div class="stars" id="stars" aria-label="How fun was it?">${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-label="${n} stars">⭐</button>`).join("")}</div>`}
       <p class="msg" id="saveMsg"></p>
-      <div class="row" style="margin-top:10px"><button class="pick" id="done">I did it</button><button class="chip" id="close">Close</button></div>`;
+      <div class="row" style="margin-top:10px">${logsItself?"":'<button class="pick" id="done">I did it</button>'}<button class="chip" id="close">Close</button></div>`;
     $("#dlg").showModal();
   }
   async function save(){
