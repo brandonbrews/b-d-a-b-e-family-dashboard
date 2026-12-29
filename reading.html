@@ -145,15 +145,43 @@ permalink: /reading/
   // Bowden's (2nd grade) approved list isn't in from his teacher yet — every category
   // starts empty so the picker just falls through to "Other (write in)". Once his list
   // arrives, add titles here in the same format as BOOK_MENU_ASA above.
+  // Teacher says the "Who Was/Is" and "What Was/Is" series qualify; they go under Everything else.
+  // Any other title in those series can be typed in with "Other (write in)".
   const BOOK_MENU_BOWDEN = {
-    biography: [], fantasy: [], historical: [], informational: [],
-    realistic: [], mystery: [], poetry: [], choice: [],
+    graphic: [],
+    easy: [],
+    other: [
+      "Who Was Albert Einstein?",
+      "Who Was Jackie Robinson?",
+      "Who Was Walt Disney?",
+      "Who Was Harriet Tubman?",
+      "Who Was Anne Frank?",
+      "What Was the Titanic?",
+    ],
   };
 
-  const KIDS = [
-    { key: "asa", label: "Asa", storageKey: "reading-log-asa", menu: BOOK_MENU_ASA, sheetRow: 2 },
-    { key: "bowden", label: "Bowden", storageKey: "reading-log-bowden", menu: BOOK_MENU_BOWDEN, sheetRow: 3 },
+  // Bowden's teacher hasn't sent category guidance, so for now his 40 books are split
+  // three ways: graphic novels and easy reads each COUNT up to 7 (cap: true), and
+  // everything else makes up the remaining 26 (no cap, extras still count).
+  const CATEGORIES_BOWDEN = [
+    { key: "graphic", label: "Graphic novels", goal: 7, cap: true },
+    { key: "easy", label: "Easy reads", goal: 7, cap: true },
+    { key: "other", label: "Everything else", goal: 26 },
   ];
+
+  const KIDS = [
+    { key: "asa", label: "Asa", storageKey: "reading-log-asa", menu: BOOK_MENU_ASA, categories: CATEGORIES, sheetRow: 2 },
+    { key: "bowden", label: "Bowden", storageKey: "reading-log-bowden", menu: BOOK_MENU_BOWDEN, categories: CATEGORIES_BOWDEN, sheetRow: 3,
+      note: "Only 7 graphic novels and 7 easy reads count toward the 40, so at least 26 need to be everything else." },
+  ];
+
+  // How many of a kid's entries actually count toward the 40 (respecting per-category caps).
+  function countedTotal(kid, entries) {
+    return kid.categories.reduce((sum, c) => {
+      const read = entries.filter((e) => e.category === c.key).reduce((n, e) => n + e.count, 0);
+      return sum + (c.cap ? Math.min(read, c.goal) : read);
+    }, 0);
+  }
 
   // ── Sheets sync, via the same Cloudflare Worker proxy the chores system uses ──
   // PROXY_BASE matches chores.md's PROXY_BASE. SHEET_ID is the spreadsheet ID from
@@ -166,7 +194,6 @@ permalink: /reading/
 
   function proxyURL(rawPath, qi) {
     let url = PROXY_BASE + "?path=" + encodeURIComponent(rawPath);
-    url += "&pin=" + encodeURIComponent(window.familyPin);
     if (qi) url += "&qi=" + encodeURIComponent(qi);
     return url;
   }
@@ -237,8 +264,8 @@ permalink: /reading/
     } catch (e) { entries = []; }
     state[k.key] = {
       entries,
-      category: CATEGORIES[0].key,
-      selectedBook: (k.menu[CATEGORIES[0].key][0]) || OTHER,
+      category: k.categories[0].key,
+      selectedBook: ((k.menu[k.categories[0].key] || [])[0]) || OTHER,
       customTitle: "",
       doubleCount: false,
       error: "",
@@ -284,7 +311,8 @@ permalink: /reading/
     localStorage.setItem(KIDS.find((k) => k.key === kidKey).storageKey, JSON.stringify(state[kidKey].entries));
   }
 
-  function rowsToEntries(rows, kidLabel) {
+  function rowsToEntries(rows, kid) {
+    const kidLabel = kid.label;
     // rows: [Date, Kid, Category, Title, Count] — row index (1-based) doubles as the
     // sheet row number so we can target it later for removal.
     return rows
@@ -295,7 +323,7 @@ permalink: /reading/
         sheetRow,
         date: r[0],
         title: r[3],
-        category: CATEGORIES.find((c) => c.label === r[2])?.key || "choice",
+        category: (kid.categories.find((c) => c.label === r[2]) || kid.categories[kid.categories.length - 1]).key,
         count: Number(r[4]) || 1,
       }));
   }
@@ -311,7 +339,7 @@ permalink: /reading/
       render();
       const rows = await sheetsFetchAll();
       KIDS.forEach((k) => {
-        const entries = rowsToEntries(rows, k.label);
+        const entries = rowsToEntries(rows, k);
         state[k.key].entries = entries;
         persist(k.key);
       });
@@ -329,7 +357,7 @@ permalink: /reading/
     const finalTitle = s.selectedBook === OTHER ? s.customTitle.trim() : s.selectedBook;
     if (!finalTitle) { s.error = "Enter a book title first"; render(); return; }
     s.error = "";
-    const categoryLabel = CATEGORIES.find((c) => c.key === s.category).label;
+    const categoryLabel = kid.categories.find((c) => c.key === s.category).label;
     const count = s.doubleCount ? 2 : 1;
     const dateStr = new Date().toISOString();
     const entry = { id: `local-${Date.now()}`, title: finalTitle, category: s.category, count, date: dateStr, sheetRow: null };
@@ -346,7 +374,7 @@ permalink: /reading/
       const sheetRow = await sheetsAppendRow([dateStr, kid.label, categoryLabel, finalTitle, count]);
       entry.sheetRow = sheetRow;
       persist(kidKey);
-      const newTotal = s.entries.reduce((sum, e) => sum + e.count, 0);
+      const newTotal = countedTotal(kid, s.entries);
       await sheetsUpdateKidTotal(kid, newTotal);
       syncStatus = "";
     } catch (e) {
@@ -368,7 +396,7 @@ permalink: /reading/
       syncStatus = "Removing…";
       render();
       await sheetsClearRow(entry.sheetRow);
-      const newTotal = s.entries.reduce((sum, e) => sum + e.count, 0);
+      const newTotal = countedTotal(kid, s.entries);
       await sheetsUpdateKidTotal(kid, newTotal);
       syncStatus = "";
     } catch (e) {
@@ -385,9 +413,10 @@ permalink: /reading/
     for (let w = 0; w <= TOTAL_WEEKS; w++) {
       labels.push(w);
       target.push(Math.round((w / TOTAL_WEEKS) * TOTAL_GOAL * 10) / 10);
-      const cumulativeAtWeek = entries
-        .filter((e) => weeksBetween(START_DATE, new Date(e.date)) <= w)
-        .reduce((sum, e) => sum + e.count, 0);
+      const cumulativeAtWeek = countedTotal(
+        KIDS.find((k) => k.key === kidKey),
+        entries.filter((e) => weeksBetween(START_DATE, new Date(e.date)) <= w)
+      );
       actual.push(w <= currentWeek ? cumulativeAtWeek : null);
     }
     return { labels, target, actual, currentWeek };
@@ -396,8 +425,8 @@ permalink: /reading/
   function render() {
     const kid = KIDS.find((k) => k.key === activeKid);
     const s = state[activeKid];
-    const totalRead = s.entries.reduce((sum, e) => sum + e.count, 0);
-    const categoryProgress = CATEGORIES.map((c) => {
+    const totalRead = countedTotal(kid, s.entries);
+    const categoryProgress = kid.categories.map((c) => {
       const read = s.entries.filter((e) => e.category === c.key).reduce((sum, e) => sum + e.count, 0);
       return { ...c, read: Math.min(read, c.goal), over: Math.max(0, read - c.goal) };
     });
@@ -453,20 +482,21 @@ permalink: /reading/
         <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${statusColor};margin-right:6px;vertical-align:middle;"></span>Today</span>
       </div>
       <div style="margin-bottom:1.5rem;">
-        <div class="rt-serif" style="font-size:17px;font-weight:700;margin-bottom:10px;">Progress by category</div>
+        <div class="rt-serif" style="font-size:17px;font-weight:700;margin-bottom:4px;">Progress by category</div>
+        ${kid.note ? `<div style="font-size:13px;color:${TEXT_MUTED};margin-bottom:10px;">${kid.note}</div>` : `<div style="margin-bottom:6px;"></div>`}
         ${categoryProgress.map((c) => `
           <div class="rt-bar-row">
             <div class="rt-bar-label">${c.label}</div>
             <div class="rt-bar-track"><div class="rt-bar-fill" style="width:${(c.read / c.goal) * 100}%;background:${c.read >= c.goal ? GREEN : GOLD};"></div></div>
-            <div class="rt-bar-count">${c.read}/${c.goal}${c.over > 0 ? ` +${c.over}` : ""}</div>
+            <div class="rt-bar-count" style="width:96px;">${c.read}/${c.goal}${c.over > 0 ? (c.cap ? ` (+${c.over} not counted)` : ` +${c.over}`) : ""}</div>
           </div>`).join("")}
       </div>
       <div style="background:#fff;border-radius:10px;padding:16px;">
         <div class="rt-serif" style="font-size:17px;font-weight:700;margin-bottom:10px;">Log a finished book</div>
-        ${usingPlaceholderMenu ? `<div style="font-size:13px;color:${TEXT_MUTED};margin-bottom:8px;">No approved list for this category yet — type the title in below.</div>` : ""}
+        ${usingPlaceholderMenu ? `<div style="font-size:13px;color:${TEXT_MUTED};margin-bottom:8px;">No suggested list for this category yet — type the title in below.</div>` : ""}
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
           <select id="rt-category" style="flex:1 1 200px;">
-            ${CATEGORIES.map((c) => `<option value="${c.key}" ${c.key === s.category ? "selected" : ""}>${c.label}</option>`).join("")}
+            ${kid.categories.map((c) => `<option value="${c.key}" ${c.key === s.category ? "selected" : ""}>${c.label}</option>`).join("")}
           </select>
           <select id="rt-book" style="flex:1 1 240px;">
             ${bookOptions.map((b) => `<option value="${b}" ${b === s.selectedBook ? "selected" : ""}>${b}</option>`).join("")}
@@ -489,7 +519,7 @@ permalink: /reading/
           <div style="font-size:12px;color:${TEXT_MUTED};margin-bottom:8px;">Remove also clears that row in the sheet (leaves it blank rather than reordering everything below it).</div>
           ${s.entries.slice().reverse().map((e) => `
             <div class="rt-entry">
-              <span>${e.title} <span style="color:${TEXT_MUTED};">&middot; ${CATEGORIES.find((c) => c.key === e.category).label}${e.count === 2 ? " (2 books)" : ""}</span></span>
+              <span>${e.title} <span style="color:${TEXT_MUTED};">&middot; ${(kid.categories.find((c) => c.key === e.category) || {}).label || ""}${e.count === 2 ? " (2 books)" : ""}</span></span>
               <button class="rt-remove" data-remove="${e.id}">Remove</button>
             </div>`).join("")}
         </div>` : ""}
@@ -499,7 +529,7 @@ permalink: /reading/
     el.querySelectorAll(".rt-tab").forEach((btn) => btn.addEventListener("click", () => { activeKid = btn.dataset.kid; render(); }));
     el.querySelector("#rt-category").addEventListener("change", (e) => {
       s.category = e.target.value;
-      s.selectedBook = (kid.menu[s.category][0]) || OTHER;
+      s.selectedBook = ((kid.menu[s.category] || [])[0]) || OTHER;
       s.customTitle = "";
       s.error = "";
       render();
