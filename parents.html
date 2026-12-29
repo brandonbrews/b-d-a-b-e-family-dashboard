@@ -62,6 +62,22 @@ title: Parents
     background: none; border: 1px solid rgba(255,255,255,0.2); color: #C5C6C7; font-size: 0.95rem;
   }
   .pb-undo:disabled { opacity: 0.35; cursor: default; }
+  /* ── Hoops milestones ── */
+  #pb-hoops { margin-top: 16px; }
+  #pb-hoops h2 { color: #fff; font-size: 1.3rem; margin-bottom: 8px; }
+  #pb-hoops li { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.15); }
+  #pb-hoops li > span:first-child { flex: 1 1 240px; }
+  #pb-hoops b { color: #fff; }
+  #pb-hoops small { display: block; font-size: 0.9rem; }
+  #pb-hoops .pb-hbtns { display: flex; gap: 8px; }
+  #pb-hoops .pb-hbtns button { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 1rem; font-weight: 700; border: 1px solid rgba(255,215,0,0.45); background: rgba(255,215,0,0.12); color: #FFD700; }
+  #pb-hoops .pb-hbtns button + button { border-color: rgba(255,255,255,0.25); background: none; color: #C5C6C7; }
+  #pb-hoops button:disabled { opacity: 0.4; }
+  #pb-hoops summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+  #pb-hoops h3 { color: #66FCF1; font-size: 1rem; margin: 10px 0 4px; }
+  #pb-hoops label { flex: 1 1 200px; }
+  #pb-hoops input { width: 96px; min-height: 44px; border-radius: 10px; border: 1px solid #45A29E; background: #0B0C10; color: #fff; font-size: 1rem; text-align: center; }
+
   #pb-lock-now {
     display: block; margin: 18px auto 8px; min-height: 44px; padding: 0 24px; border-radius: 30px;
     background: none; border: 1px solid rgba(255,255,255,0.25); color: #C5C6C7; font-size: 0.95rem;
@@ -83,10 +99,16 @@ title: Parents
     <h1>⭐ Give Space Bucks</h1>
     <div id="pb-status" role="status"></div>
     <div id="pb-kids"></div>
+    <section id="pb-hoops" class="pb-card" hidden>
+      <h2>🏀 Hoops milestones</h2>
+      <ul id="pb-hoops-list"></ul>
+      <details><summary>Change targets</summary><div id="pb-hoops-targets"></div></details>
+    </section>
     <button id="pb-lock-now" type="button">🔒 Lock this page</button>
   </div>
 </div>
 
+<script src="{{ site.baseurl }}/assets/js/hoops-rules.js?v={{ site.time | date: '%s' }}"></script>
 <script>
 (function () {
   var SHEET_ID   = '1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU';
@@ -162,6 +184,7 @@ title: Parents
     $('pb-lock').hidden = true;
     $('pb-main').hidden = false;
     loadKids();
+    loadHoops();
   }
 
   /* ── Sheet access, through the same proxy as the Chores page ── */
@@ -195,14 +218,18 @@ title: Parents
     }).filter(function (k) { return k.name; });
   }
 
+  function friendlyNow() {
+    return new Date().toLocaleString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+    });
+  }
+
   async function saveBucks(name, delta, action) {
     var kid = (await readKids()).find(function (k) { return k.name === name; });
     if (!kid) throw new Error(name + ' is not in the Kids tab');
     var total = Math.max(0, kid.bucks + delta);
     await sheets('PUT', kid.cell, 'valueInputOption=RAW', [[total]]);
-    var when = new Date().toLocaleString('en-US', {
-      month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
-    });
+    var when = friendlyNow();
     /* The bucks are already saved here, so a log failure must not look like a failed save */
     try {
       await sheets('POST', 'Log!A1:append', 'valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
@@ -290,6 +317,108 @@ title: Parents
     if (!n) return;
     change(name, -n, 'UNDO Parent Bonus', 'Took back ' + n + ' from ' + name, function () { undo[name].push(n); });
   }
+
+  /* ── Hoops milestones (the /hoops/ page; hoops-rules.js says what is stored where) ── */
+  var R = HoopsRules, hoops = null;
+  function append(tab, row, how) {
+    return sheets('POST', tab + '!A1:append', 'valueInputOption=' + how + '&insertDataOption=INSERT_ROWS', [row]);
+  }
+
+  async function readHoops() {
+    var got = await Promise.all([sheets('GET', 'LearningLog!A:H'), sheets('GET', 'Log!A:E')]);
+    return R.read(got[0].values, got[1].values);
+  }
+
+  async function loadHoops() {
+    try { hoops = await readHoops(); drawHoops(); }
+    catch (e) {
+      console.error(e);
+      $('pb-hoops').hidden = false;
+      $('pb-hoops-list').innerHTML = '<li>Couldn’t load the milestones. Reopen this page to try again.</li>';
+    }
+  }
+
+  function drawHoops() {
+    var list = '', targets = '';
+    var names = { week: 'Big week: practice days', total: 'Dribbles in all', weak: 'Weak hand: more than first score',
+      cross: 'Crossovers: more than first score', wall: 'Square: hits out of 10 per side' };
+    function field(kid, id, label, value) {
+      var fid = 'pb-t-' + kid + '-' + id;
+      return '<li><label for="' + fid + '">' + label + '</label><input id="' + fid + '" type="number" inputmode="numeric" min="1" max="' +
+        R.LIMITS[id] + '" value="' + value + '" data-kid="' + kid + '" data-target="' + id + '"></li>';
+    }
+    R.KIDS.forEach(function (k) {
+      R.goalsFor(hoops.kids[k]).filter(function (g) { return g.state === 'waiting'; }).forEach(function (g) {
+        var at = ' data-kid="' + k + '" data-goal="' + g.id + '"';
+        list += '<li><span><b>' + k + ': ' + g.name + '</b><small>' + g.text + '</small></span><span class="pb-hbtns">' +
+          '<button type="button" data-do="pay"' + at + '>Give ' + hoops.pay + '</button>' +
+          '<button type="button" data-do="hold"' + at + '>Not yet</button></span></li>';
+      });
+      targets += '<h3>' + k + '</h3><ul>' + Object.keys(names).map(function (id) {
+        return field(k, id, names[id], hoops.kids[k].targets[id] || R.TARGETS[id]);
+      }).join('') + '</ul>';
+    });
+    $('pb-hoops').hidden = false;
+    $('pb-hoops-list').innerHTML = list || '<li>Nothing to approve right now.</li>';
+    $('pb-hoops-targets').innerHTML = targets + '<h3>Both</h3><ul>' + field('Both', 'pay', 'Space bucks for each milestone', hoops.pay) + '</ul>';
+  }
+
+  /* Marks the milestone paid first, then adds the bucks, so a lost connection can never pay it twice. */
+  async function payMilestone(name, id) {
+    hoops = await readHoops();
+    var goal = R.goalsFor(hoops.kids[name]).find(function (g) { return g.id === id; });
+    if (goal.state !== 'waiting') return goal.state === 'paid' ? 'That one was already paid.' : 'That milestone has changed. Take another look.';
+    var kid = (await readKids()).find(function (k) { return k.name === name; });
+    if (!kid) throw new Error(name + ' is not in the Kids tab');
+    var total = kid.bucks + hoops.pay;
+    await append('Log', [friendlyNow(), name, R.PAID, goal.name, hoops.pay], 'USER_ENTERED');
+    try { await sheets('PUT', kid.cell, 'valueInputOption=RAW', [[total]]); }
+    catch (e) {
+      /* The save may have worked with only the reply lost */
+      var now = await readKids().catch(function () { return []; });
+      if (now.some(function (k) { return k.name === name && k.bucks === total; })) { totals[name] = total; return '+' + hoops.pay + ' for ' + name + ' saved ⭐'; }
+      try { await append('Log', [friendlyNow(), name, R.UNPAID, goal.name, -hoops.pay], 'USER_ENTERED'); }
+      catch (e2) { console.error(e2); var stuck = new Error('marked paid without the bucks'); stuck.tell = goal.name + ' is marked as paid, but ' + name + '’s balance may not have changed. Check the total above and add ' + hoops.pay + ' with the buttons if it’s missing.'; throw stuck; }
+      throw e;
+    }
+    totals[name] = total;
+    return '+' + hoops.pay + ' for ' + name + ' saved ⭐';
+  }
+
+  function hoopsSave(work) {
+    $('pb-hoops').querySelectorAll('button, input').forEach(function (b) { b.disabled = true; });
+    status('Saving…');
+    waiting++;
+    queue = queue.then(async function () {
+      var text, bad = false;
+      try { text = await work(); }
+      catch (e) { console.error(e); bad = true; text = e.tell || 'That didn’t save. Please try again.'; }
+      waiting--;
+      try { hoops = await readHoops(); } catch (e) { console.error(e); }
+      if (hoops) drawHoops();
+      Object.keys(totals).forEach(refresh);
+      status(text, bad);
+    });
+  }
+
+  $('pb-hoops').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var kid = b.dataset.kid, goal = b.dataset.goal;
+    hoopsSave(b.dataset.do === 'pay' ? function () { return payMilestone(kid, goal); } : async function () {
+      await append('LearningLog', R.settingRow(new Date().toISOString(), kid, 'hold', goal), 'RAW');
+      return 'Sent back. ' + kid + ' can earn it at the next practice.';
+    });
+  });
+  $('pb-hoops').addEventListener('change', function (e) {
+    var t = e.target, n = Number(t.value);
+    if (!t.dataset.target) return;
+    if (!Number.isInteger(n) || n < 1 || n > Number(t.max)) { drawHoops(); status('Pick a whole number from 1 to ' + t.max + '.', true); return; }
+    hoopsSave(async function () {
+      await append('LearningLog', R.settingRow(new Date().toISOString(), t.dataset.kid, 'target', t.dataset.target + '=' + n), 'RAW');
+      return 'Target saved.';
+    });
+  });
 
   /* Don't let someone leave with a tap still saving */
   window.addEventListener('beforeunload', function (e) { if (waiting) e.preventDefault(); });
