@@ -33,3 +33,14 @@ test('paid, undone, and not yet', () => {
   const paid = ['Dec 3', 'Asa', R.PAID, 'Square shooter', '50'], back = ['Dec 3', 'Asa', R.UNPAID, 'Square shooter', '-50'], hold = R.settingRow(at(3), 'Asa', 'hold', 'wall');
   eq(st(rows, []), 'waiting'); eq(st(rows, [paid]), 'paid'); eq(st(rows, [paid, back]), 'waiting'); eq(st(rows, [paid, back, paid]), 'paid'); eq(st([...rows, hold], []), 'held'); eq(st([...rows, hold, put(4, 'dribble', { n: 5 })], []), 'waiting');
 });
+test('level 2 opens only once level 1 is paid, and is paid on its own', () => {
+  const rows = [1, 2, 3].map(d => put(d, 'wall', { r: 9, l: 10 })), pay = n => ['Dec 3', 'Asa', R.PAID, n, '50'], st = (p, id) => R.goalsFor(R.read(rows, p).kids.Asa).find(x => x.id === id).state;
+  eq(st([], 'wall2'), 'locked'); eq(st([pay('Square shooter')], 'wall2'), 'waiting'); eq(st([pay('Square shooter')], 'cross2'), 'locked');
+  eq(st([pay('Square shooter'), pay('Square shooter level 2')], 'wall2'), 'paid'); eq(st([pay('Square shooter level 2')], 'wall'), 'waiting');
+});
+test('level 2 targets', () => {
+  const wk = m => [0, 1, 2, 3, 4].map(i => day(R.add(m, i))), two = [...wk('2026-12-07'), ...wk('2026-12-14')];
+  eq(g(two, 'week2').done, true); eq(g([...wk('2026-12-07'), ...wk('2026-12-21')], 'week2').have, 1); eq(g(two, 'run2').need, 8);
+  const weak = [73, 108, 107, 109, 110].map((n, i) => day('2026-12-0' + (i + 1), 'weak', { n })); eq(g(weak, 'weak2').have, 3); eq(g(weak, 'weak').have, 3);
+  eq(R.targetsOf({ weak: 40, wall: 10, total: 20000 }).weak2, 41); eq(R.targetsOf({ wall: 10 }).wall2, 10); eq(R.targetsOf({ total: 20000 }).total2, 20001); eq(R.targetsOf({ weak2: 50 }).weak2, 50);
+});

@@ -1,7 +1,7 @@
 // Hoops Practice page. Scores go to the LearningLog tab, and paid milestones are read from the Log tab (see hoops-rules.js).
 // Parents approve milestones and change targets on /parents, behind the parent PIN.
 {
-const Rules = HoopsRules, { DRILLS, WEEK, TARGETS, KIDS } = Rules, UI = 'hoopsUi', PENDING = 'hoopsPending';
+const Rules = HoopsRules, { DRILLS, WEEK, KIDS } = Rules, UI = 'hoopsUi', PENDING = 'hoopsPending';
 const CAM = 'https://practice-camera-trial.brandonhorn.workers.dev', PROXY = 'https://sheets-proxy.brandonhorn.workers.dev', SHEET = '1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU';
 const TABS = { practice: 'Practice', stats: 'Stats', goals: 'Goals' };
 const root = document.getElementById('hoops'), BASE = root.dataset.base, $ = id => document.getElementById('hp-' + id), q = s => root.querySelector(s), view = $('view');
@@ -54,7 +54,7 @@ const goalsOf = () => Rules.goalsFor(kid());
 const score = x => x.drill === 'wall' ? `${x.r} right, ${x.l} left` : DRILLS[x.drill].max ? `${x.n} of ${DRILLS[x.drill].max}` : `${x.n}`;
 const pips = (n, of) => `<div class="pips" aria-hidden="true">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
 const meter = g => g.need > 10 ? `<div class="bar" aria-hidden="true"><div class="fill" style="width:${g.have / g.need * 100}%"></div></div>` : pips(g.have, g.need);
-const count = g => g.id === 'total' ? `${g.have.toLocaleString('en-US')} of ${g.need.toLocaleString('en-US')}` : `${g.have} of ${g.need} ${g.id === 'run' ? 'weeks' : 'days'}${['weak', 'cross'].includes(g.id) && g.best !== null ? `. Best so far: ${g.best}` : ''}`;
+const count = g => `${g.have.toLocaleString('en-US')} of ${g.need.toLocaleString('en-US')} ${g.unit}${g.best !== null ? `. Best so far: ${g.best}` : ''}`;
 
 // The taped square. side lights up the line to aim for; pct labels both lines with recent accuracy.
 function wall({ side, pct } = {}) {
@@ -88,7 +88,7 @@ const recentWall = () => { const w = kid().log.filter(x => x.drill === 'wall').s
 const pages = {
   practice() {
     if (ui.drill) return drillPage();
-    const n = Rules.weeks(kid().log)[Rules.monday(today())] || 0, big = kid().targets.week ?? TARGETS.week, left = goalsOf().filter(g => g.state === 'open' && g.id !== 'week' || g.state === 'open' && g.have), next = left.sort((a, b) => b.have / b.need - a.have / a.need)[0];
+    const n = Rules.weeks(kid().log)[Rules.monday(today())] || 0, big = Rules.targetsOf(kid().targets).week, left = goalsOf().filter(g => g.state === 'open' && g.id !== 'week' || g.state === 'open' && g.have), next = left.sort((a, b) => b.have / b.need - a.have / a.need)[0];
     const best = d => { const r = kid().log.filter(x => x.drill === d); return r.length ? `Best: ${Math.max(...r.map(Rules.val))}${DRILLS[d].max ? ' of ' + DRILLS[d].max : ''}` : 'Not tried yet'; };
     const main = featured(), blurb = main === 'wall' ? 'In the sunroom, 10 shots from each side. Start standing, or take one or two steps.' : main === 'layup' ? 'Practice the two steps and the jump, 5 on each side.' : DRILLS[main].how[main === 'slides' ? 1 : 0];
     const list = court => `<div class="drills">${Object.entries(DRILLS).filter(([k, d]) => k !== main && !!d.court === court).map(([k, d]) => `<button data-drill="${k}">${d.name}<span>${d.secs ? '30 seconds' : '10 tries'}</span><span>${best(k)}</span></button>`).join('')}</div>`;
@@ -108,9 +108,9 @@ const pages = {
 <section class="card wide"><h2>Latest practice</h2>${log.length ? `<ul class="log">${log.slice(-8).reverse().map(x => `<li><span><b>${DRILLS[x.drill].name}</b><br><span class="small">${x.day === t ? 'Today' : nice(x.day, { weekday: 'short', month: 'short', day: 'numeric' })}: ${score(x)}</span></span><button data-del="${esc(x.ts)}" aria-label="${asked === x.ts ? 'Really remove' : 'Remove'} ${DRILLS[x.drill].name}, ${nice(x.day)}">${asked === x.ts ? 'Really remove?' : 'Remove'}</button></li>`).join('')}</ul>` : '<p>Nothing logged yet.</p>'}</section></div>`;
   },
   goals() {
-    const g = goalsOf(), paid = g.filter(x => x.state === 'paid').length;
-    const end = { paid: '<b>Done. Space bucks paid!</b>', waiting: '<b>You did it! Waiting for a parent’s OK.</b>', held: 'A parent wants to see it once more. Log another practice.' };
-    return `<div class="row apart" style="margin-bottom:14px"><h2 style="margin:0">${ui.kid} has finished ${paid} of ${g.length} milestones</h2><p>Each one pays <span class="tag">${db.pay} space bucks</span></p></div><div class="grid">${g.map(x => `<section class="card goal${['paid', 'waiting'].includes(x.state) ? ' gold' : ''}"><div class="row apart"><h3>${x.name}</h3><span class="tag">+${db.pay}</span></div><p style="margin-top:6px">${x.text}</p><div class="end">${meter(x)}<p class="small">${end[x.state] || count(x)}</p></div></section>`).join('')}</div><p class="small" style="margin-top:14px">A parent OKs finished milestones on the <a style="color:var(--teal)" href="${BASE}/parents">Parents page</a>.</p>`;
+    const g = goalsOf(), paid = g.filter(x => x.state === 'paid').length, now = g.filter(x => x.state !== 'locked' && (x.level === 2 || x.state !== 'paid'));
+    const end = { paid: '<b>Both levels done. Space bucks paid!</b>', waiting: '<b>You did it! Waiting for a parent’s OK.</b>', held: 'A parent wants to see it once more. Log another practice.' };
+    return `<div class="row apart" style="margin-bottom:14px"><h2 style="margin:0">${ui.kid} has finished ${paid} of ${g.length} milestones</h2><p>Each one pays <span class="tag">${db.pay} space bucks</span>, then opens level 2</p></div><div class="grid">${now.map(x => `<section class="card goal${['paid', 'waiting'].includes(x.state) ? ' gold' : ''}"><div class="row apart"><h3>${x.name}</h3><span class="tag">+${db.pay}</span></div>${x.level === 2 ? '<p class="small">★ Level 1 done</p>' : ''}<p style="margin-top:6px">${x.text}</p><div class="end">${meter(x)}<p class="small">${end[x.state] || count(x)}</p></div></section>`).join('')}</div><p class="small" style="margin-top:14px">A parent OKs finished milestones on the <a style="color:var(--teal)" href="${BASE}/parents">Parents page</a>.</p>`;
   }
 };
 
