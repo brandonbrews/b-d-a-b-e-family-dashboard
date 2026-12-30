@@ -71,7 +71,7 @@ title: Home
 
     /* ── CLOCK / WEATHER ── */
     .bottom-ui {
-        position: fixed; bottom: 28px; left: 0; width: 100%;
+        position: fixed; bottom: 140px; left: 0; width: 100%;   /* above the album buttons and nav */
         display: flex; justify-content: space-between; align-items: flex-end;
         padding: 0 70px; z-index: 10;
     }
@@ -82,7 +82,6 @@ title: Home
     .weather-box, .weather-box * { pointer-events: none !important; }
     .clock-box {
         text-align: right; text-shadow: 0 4px 20px rgba(0,0,0,0.5);
-        margin-bottom: 84px;   /* keep the clock clear of the nav bar on the TV */
     }
     #time-display {
         font-size: 10rem; font-weight: 900; line-height: 0.8;
@@ -125,12 +124,12 @@ title: Home
     .wkm-yellow { --light: #ffcc33; }
     .wkm-red    { --light: #ff5c5c; }
     /* With the workout box in the top right, the Daily Nature caption moves to the top left */
-    body.has-wk #nature-caption { right: auto; left: 84px; top: 22px; text-align: left; max-width: 40vw; }
+    body.has-wk #nature-caption { right: auto; left: 130px; top: 22px; text-align: left; max-width: 40vw; }
     body.has-wk .caption-desc { margin-left: 0; }
 
     /* ── BG SELECTOR — intentionally smaller/subtler than the main nav ── */
     .bg-selector {
-        position: fixed; bottom: 112px; left: 50%;
+        position: fixed; bottom: 100px; left: 50%;
         transform: translateX(-50%);
         z-index: 1001; display: flex; gap: 4px;
         background: rgba(0,0,0,0.45); backdrop-filter: blur(8px);
@@ -172,20 +171,27 @@ title: Home
     #arrow-prev { left: 24px; }
     #arrow-next { right: 24px; }
 
-    /* ── UPLOAD BUTTON — subtle camera, top-left, appears on hover ── */
-    #upload-btn {
+    /* ── CORNER BUTTONS — photo upload + parents page, top-left, appear on hover ── */
+    #corner-btns {
         position: fixed; top: 20px; left: 24px; z-index: 500;
+        display: flex; align-items: center;
         background: rgba(0,0,0,0.35); backdrop-filter: blur(10px);
-        border: 1px solid rgba(255,255,255,0.15); border-radius: 50%;
-        width: 44px; height: 44px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 1.2rem; cursor: pointer; text-decoration: none;
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.15); border-radius: 22px;
         opacity: 0; transition: opacity 0.4s;
+    }
+    #corner-btns a {
+        width: 44px; height: 42px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.2rem; text-decoration: none; border-radius: 22px;
         -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     }
-    body:hover #upload-btn { opacity: 1; }
-    #upload-btn:hover { background: rgba(0,0,0,0.6); opacity: 1; }
-    @media (hover: none) { #upload-btn { opacity: 0.6; } }
+    #corner-btns a + a { border-left: 1px solid rgba(255,255,255,0.15); border-radius: 0 22px 22px 0; }
+    #corner-btns a:first-child:not(:last-child) { border-radius: 22px 0 0 22px; }
+    #corner-btns a:hover { background: rgba(255,255,255,0.12); }
+    body:hover #corner-btns { opacity: 1; }
+    #corner-btns:hover { opacity: 1; }
+    @media (hover: none) { #corner-btns { opacity: 0.6; } }
 
     /* ── PHONES — keep weather, album buttons and clock from overlapping ── */
     /* Portrait phones: stack clock above weather, album buttons just above the nav */
@@ -225,7 +231,7 @@ title: Home
         .wkm-seg { width: 9px; height: 7px; }
         .wkm-extra { font-size: 0.7rem; }
         .wkm-dot { width: 8px; height: 8px; }
-        body.has-wk #nature-caption { left: 70px; top: 16px; max-width: calc(100% - 270px); }
+        body.has-wk #nature-caption { left: 16px; top: 74px; max-width: calc(100% - 210px); }
     }
     /* Landscape phones: weather left, clock right, album buttons along the top */
     @media (max-height: 500px) {
@@ -238,7 +244,15 @@ title: Home
         #time-display { font-size: 5rem; letter-spacing: -3px; }
         #date-display { font-size: 1rem; letter-spacing: 3px; margin-top: 6px; }
         .bg-selector { top: 12px; bottom: auto; }
-        body.has-wk .bg-selector { left: 76px; transform: none; }
+        body.has-wk .bg-selector {
+            left: 92px; transform: none;
+            /* leave room for the workout box; on narrow phones the row scrolls sideways */
+            max-width: calc(100vw - 470px); overflow-x: auto; scrollbar-width: none;
+        }
+        body.has-wk .bg-selector::-webkit-scrollbar { display: none; }
+        body.has-wk .btn-mode { flex-shrink: 0; }
+        #corner-btns { top: 10px; left: 12px; }
+        #corner-btns a { width: 36px; height: 34px; font-size: 1rem; }
         body.has-wk .btn-mode { font-size: 0.6rem; padding: 6px 7px; letter-spacing: 0.3px; }
         #wk-box { top: 8px; }
         #wk-mini { grid-template-columns: repeat(4, auto); }
@@ -270,7 +284,7 @@ title: Home
 <button id="arrow-prev" class="photo-nav-arrow" onclick="handlePrev()" aria-label="Previous">&#10094;</button>
 <button id="arrow-next" class="photo-nav-arrow" onclick="handleNext()" aria-label="Next">&#10095;</button>
 
-<a id="upload-btn" href="{{ site.baseurl }}/upload" title="Upload photos" aria-label="Upload photos">📷</a>
+<div id="corner-btns"><a href="{{ site.baseurl }}/upload" title="Upload photos" aria-label="Upload photos">📷</a>{% if site.show_parents %}<a href="{{ site.baseurl }}/parents" title="Parents" aria-label="Parents page">🔒</a>{% endif %}</div>
 
 {% if site.show_workouts %}
 <div id="wk-box"><a href="{{ site.baseurl }}/workouts" aria-label="This week's workouts" style="color:inherit;text-decoration:none;display:block"><div class="wkb-title">💪 Workout Status</div><div id="wk-mini"></div></a></div>

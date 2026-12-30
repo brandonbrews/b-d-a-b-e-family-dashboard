@@ -1,0 +1,467 @@
+---
+layout: default
+title: Meals
+permalink: /meals/
+---
+
+<style>
+  /* Sized in em, so the page grows with the screen like Workouts: about 16px on a phone, 24px on the TV. */
+  #ml-root {
+    font-size: clamp(15px, calc(0.45vw + 1.2vh), 30px);
+    position: fixed; top: 0; left: 0; right: 0; bottom: 88px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: #0B0C10;
+    background-image: radial-gradient(ellipse at 50% 0%, #2a1a1e 0%, #0B0C10 70%);
+    color: #C5C6C7; font-family: 'Segoe UI', system-ui, sans-serif;
+    padding: 1em 1.25em 1.5em;
+  }
+  #ml-root * { box-sizing: border-box; }
+  #ml-root [hidden] { display: none !important; }
+  #ml-root button { font-family: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #ml-root h1 {
+    color: #FFB347; font-size: 1.8em; text-transform: uppercase; margin: 0; text-align: center;
+    letter-spacing: 3px; text-shadow: 0 0 1.25em rgba(255,179,71,0.4);
+  }
+  #ml-root h2 { color: #fff; font-size: 1.1em; text-transform: uppercase; letter-spacing: 2px; margin: 0 0 0.6em; }
+  .ml-wrap { max-width: 1500px; margin: 0 auto; }
+  .ml-sub { opacity: 0.65; margin: 0.25em 0 0.4em; text-align: center; }
+  .ml-book { text-align: center; margin: 0 0 1em; font-size: 0.9em; }
+  .ml-book a { color: #FFB347; font-weight: 700; text-decoration: none; border: 1px solid rgba(255,179,71,0.5);
+    border-radius: 2em; padding: 0.3em 0.9em; display: inline-block; }
+  .ml-book span { display: block; opacity: 0.55; font-size: 0.85em; margin-top: 0.3em; }
+  .ml-panel {
+    background: #1F2833; border: 1px solid rgba(255,179,71,0.45); border-radius: 1em;
+    padding: 0.9em 1em; margin-bottom: 1em; box-shadow: 0 0 1.25em rgba(255,179,71,0.08);
+  }
+
+  /* ── Menu strip ── */
+  .ml-menu { display: flex; gap: 0.6em; overflow-x: auto; padding-bottom: 0.2em; }
+  .ml-day {
+    flex: 0 0 auto; min-width: 8.5em; max-width: 12em; background: #0B0C10; border-radius: 0.8em;
+    padding: 0.55em 0.75em; border: 1px solid rgba(255,255,255,0.1);
+  }
+  .ml-day.today { border-color: #FFB347; }
+  .ml-day .d { font-size: 0.75em; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
+  .ml-day.today .d { color: #FFB347; opacity: 1; }
+  .ml-day .n { color: #fff; font-weight: 700; margin-top: 0.15em; line-height: 1.2; }
+  .ml-day .by { font-size: 0.8em; opacity: 0.65; margin-top: 0.15em; }
+  .ml-empty { opacity: 0.6; }
+
+  /* ── Who's choosing ── */
+  .ml-who { display: flex; gap: 0.6em; flex-wrap: wrap; justify-content: center; margin-bottom: 1em; }
+  .ml-kid {
+    display: flex; align-items: center; gap: 0.5em; background: #1F2833; color: #fff;
+    border: 2px solid rgba(255,255,255,0.12); border-radius: 2em; padding: 0.3em 1em 0.3em 0.35em;
+    font-size: 1.1em; font-weight: 700; min-height: 2.6em;
+  }
+  .ml-kid img { width: 2.1em; height: 2.1em; }
+  .ml-kid[aria-pressed="true"] { border-color: #FFB347; background: rgba(255,179,71,0.16); }
+  .ml-mine { text-align: center; margin: -0.4em 0 1em; font-size: 0.95em; }
+  .ml-mine b { color: #FFB347; }
+  .ml-chip-st { display: inline-block; margin: 0.2em 0.25em; padding: 0.2em 0.7em; border-radius: 1em; background: rgba(255,255,255,0.07); font-size: 0.9em; }
+
+  /* ── Filters ── */
+  .ml-bar { display: flex; gap: 0.5em; flex-wrap: wrap; align-items: center; margin-bottom: 0.9em; }
+  .ml-tab {
+    background: rgba(255,255,255,0.06); color: #C5C6C7; border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 2em; padding: 0.4em 0.95em; font-size: 0.95em; font-weight: 600; min-height: 2.4em;
+  }
+  .ml-tab[aria-pressed="true"] { background: #FFB347; color: #1a0f00; border-color: #FFB347; }
+  #ml-q {
+    flex: 1 1 12em; min-width: 10em; font: inherit; font-size: 1em; padding: 0.5em 0.9em; border-radius: 2em;
+    border: 1px solid rgba(255,255,255,0.2); background: #0B0C10; color: #fff;
+  }
+
+  /* ── Recipe cards ── */
+  .ml-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 0.75em; }
+  .ml-card {
+    text-align: left; background: #1F2833; color: #C5C6C7; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 1em; padding: 0.75em 0.85em; display: flex; flex-direction: column; gap: 0.25em; min-height: 8.5em;
+  }
+  .ml-card:hover, .ml-card:focus-visible { border-color: #FFB347; outline: none; }
+  .ml-card .e { font-size: 2.4em; line-height: 1; }
+  .ml-card .n { color: #fff; font-weight: 700; font-size: 1.05em; line-height: 1.2; }
+  .ml-card .m { font-size: 0.8em; opacity: 0.65; }
+  .ml-tags { display: flex; flex-wrap: wrap; gap: 0.3em; margin-top: auto; }
+  .ml-tag { font-size: 0.72em; font-weight: 700; border-radius: 1em; padding: 0.15em 0.55em; background: rgba(255,255,255,0.08); }
+  .ml-tag.fav { background: rgba(255,90,90,0.18); color: #ff9b9b; }
+  .ml-tag.ok  { background: rgba(102,252,241,0.14); color: #66FCF1; }
+  .ml-tag.req { background: rgba(255,179,71,0.2); color: #FFB347; }
+  .ml-more { display: block; margin: 1em auto 0; }
+
+  /* ── Detail sheet ── */
+  #ml-sheet { position: fixed; inset: 0 0 88px 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1em; }
+  .ml-box {
+    font-size: clamp(16px, calc(0.45vw + 1.25vh), 30px);
+    background: #1F2833; border: 1px solid #FFB347; border-radius: 1.2em; width: min(30em, 100%);
+    max-height: 100%; overflow-y: auto; padding: 1.2em; text-align: center; color: #C5C6C7;
+  }
+  .ml-box .e { font-size: 4em; line-height: 1.1; }
+  .ml-box h3 { color: #fff; font-size: 1.5em; margin: 0.2em 0 0.3em; }
+  .ml-box p { margin: 0.4em 0; }
+  .ml-go {
+    background: #FFB347; color: #1a0f00; border: 0; border-radius: 2em; font-weight: 800; font-size: 1.2em;
+    padding: 0.6em 1.6em; margin: 0.6em 0.3em 0; min-height: 2.6em;
+  }
+  .ml-go:disabled { opacity: 0.5; }
+  .ml-plain {
+    background: transparent; color: #C5C6C7; border: 1px solid rgba(255,255,255,0.25); border-radius: 2em;
+    font-size: 1em; padding: 0.55em 1.3em; margin: 0.6em 0.3em 0; min-height: 2.4em;
+  }
+  .ml-note { font-size: 0.85em; opacity: 0.7; }
+  .ml-msg { min-height: 1.4em; margin-top: 0.5em; color: #FFB347; }
+  .ml-msg.err { color: #ff9b9b; }
+
+  /* ── Parents ── */
+  #ml-parents h2 { display: flex; justify-content: space-between; align-items: center; gap: 0.5em; flex-wrap: wrap; }
+  .ml-lock { display: flex; gap: 0.5em; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .ml-lock input[type=password] {
+    font: inherit; font-size: 1.2em; width: 7em; text-align: center; letter-spacing: 4px; padding: 0.35em;
+    border-radius: 0.5em; border: 1px solid #45A29E; background: #0B0C10; color: #fff;
+  }
+  .ml-lock label { display: flex; align-items: center; gap: 0.4em; font-size: 0.9em; }
+  .ml-rq { border-top: 1px solid rgba(255,255,255,0.08); padding: 0.7em 0; display: flex; flex-wrap: wrap; gap: 0.5em 1em; align-items: center; }
+  .ml-rq:first-child { border-top: 0; }
+  .ml-rq .t { flex: 1 1 14em; }
+  .ml-rq .t b { color: #fff; font-size: 1.05em; }
+  .ml-rq .t span { display: block; font-size: 0.85em; opacity: 0.7; }
+  .ml-days { display: flex; gap: 0.3em; flex-wrap: wrap; }
+  .ml-sm {
+    background: rgba(255,255,255,0.07); color: #fff; border: 1px solid rgba(255,255,255,0.18); border-radius: 0.6em;
+    padding: 0.35em 0.65em; font-size: 0.85em; font-weight: 600; min-height: 2.3em;
+  }
+  .ml-sm.yes { border-color: #66FCF1; color: #66FCF1; }
+  .ml-sm.no { color: #ff9b9b; border-color: rgba(255,155,155,0.5); }
+
+  @media (max-width: 900px), (max-height: 500px) {
+    #ml-root { font-size: 15px; padding: 0.8em 0.75em 1.2em; bottom: calc(64px + env(safe-area-inset-bottom)); }
+    #ml-sheet { bottom: calc(64px + env(safe-area-inset-bottom)); }
+    .ml-box { font-size: 16px; }
+    #ml-root h1 { font-size: 1.5em; letter-spacing: 2px; }
+    .ml-grid { grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 0.55em; }
+    .ml-card { min-height: 7.5em; }
+  }
+</style>
+
+<div id="ml-root">
+  <div class="ml-wrap">
+    <h1>🍽️ What's for dinner?</h1>
+    <div class="ml-sub" id="ml-sub">Pick a dish you'd love and ask for it!</div>
+    <div class="ml-book"><a href="https://claude.ai/artifact/NBeaJgUFe15ni4FKNzGsuC" target="_blank" rel="noopener">📖 Horn Family Recipes ↗</a>
+      <span>Full recipes and cooking mode. Opens in Claude for grown-ups signed in.</span></div>
+
+    <section class="ml-panel" aria-labelledby="ml-menu-h">
+      <h2 id="ml-menu-h">On the menu</h2>
+      <div class="ml-menu" id="ml-menu"><span class="ml-empty">Loading…</span></div>
+    </section>
+
+    <div class="ml-who" id="ml-who" role="group" aria-label="Who is choosing?"></div>
+    <div class="ml-mine" id="ml-mine"></div>
+
+    <div class="ml-bar" id="ml-tabs" role="group" aria-label="Kinds of dishes"></div>
+    <div class="ml-bar"><input id="ml-q" type="search" placeholder="Search for a dish…" aria-label="Search dishes" autocomplete="off"></div>
+    <div class="ml-grid" id="ml-grid"></div>
+    <button class="ml-plain ml-more" id="ml-more" type="button" hidden>Show more dishes</button>
+    <p class="ml-empty" id="ml-none" hidden style="text-align:center">No dishes match.</p>
+
+    <section class="ml-panel" id="ml-parents" style="margin-top:1.5em" aria-labelledby="ml-par-h">
+      <h2 id="ml-par-h"><span>🔒 Grown-ups: requests</span><button class="ml-sm" id="ml-relock" type="button" hidden>Lock</button></h2>
+      <form class="ml-lock" id="ml-lock" autocomplete="off">
+        <input id="ml-pin" type="password" inputmode="numeric" maxlength="6" aria-label="Parent PIN" placeholder="PIN">
+        <label><input id="ml-keep" type="checkbox"> Keep unlocked on this phone</label>
+        <button class="ml-sm yes" type="submit" id="ml-unlock">Unlock</button>
+        <span class="ml-msg err" id="ml-pinmsg" role="alert"></span>
+      </form>
+      <div id="ml-admin" hidden></div>
+    </section>
+  </div>
+
+  <div id="ml-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ml-dname">
+    <div class="ml-box" id="ml-box"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var SHEET_ID   = '1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU';
+  var PROXY_BASE = 'https://sheets-proxy.brandonhorn.workers.dev';
+  var TAB        = 'MealRequests';      /* ID | Asked at | Kid | Dish | Recipe ID | Note | Status | Planned for | Updated at */
+  var DATA       = '{{ site.baseurl }}/assets/data/meals.json?v={{ site.time | date: "%s" }}';
+  var ICONS      = '{{ site.baseurl }}/assets/img/alebrijes/';
+  var PEOPLE     = [['asa','Asa'],['bowden','Bowden'],['elara','Elara'],['brandon','Brandon'],['deb','Deb']];
+  var MAX_OPEN   = 3;                   /* open requests per person at once */
+  var PAGE       = 48;
+
+  /* Same parent PIN as the Parents page: only its salted hash is here. */
+  var PIN_SALT = 'ac0136f8973f1eaaaebb53a194ad1aef';
+  var PIN_HASH = 'e36cfa823220b8db1d623b844dd728462cce8da636a486f78f5fe59806fd08b0';
+  var PIN_ITER = 600000, KEEP_KEY = 'parentUnlock', TRIES_KEY = 'parentPinTries';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var RECIPES = [], BYID = {}, REQS = [], who = localStorage.getItem('mealWho') || '';
+  var tab = 'top', q = '', shown = PAGE, parent = false;
+
+  /* ── Sheet through the proxy, like Chores and Parents ── */
+  async function sheets(method, range, qi, values) {
+    var url = PROXY_BASE + '?path=' + encodeURIComponent('/' + SHEET_ID + '/values/' + range) +
+      '&pin=' + encodeURIComponent(window.familyPin || '');
+    if (qi) url += '&qi=' + encodeURIComponent(qi);
+    var opts = { method: method, cache: 'no-store' };
+    if (values) { opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify({ values: values }); }
+    var r = await fetch(url, opts);
+    if (!r.ok) throw new Error(method + ' ' + range + ' failed: ' + r.status);
+    return r.json();
+  }
+  async function readReqs() {
+    var rows = (await sheets('GET', TAB + '!A2:I')).values || [];
+    REQS = rows.map(function (r, i) {
+      return { row: i + 2, id: r[0], at: r[1], kid: r[2], dish: r[3], rid: r[4], note: r[5] || '',
+               status: r[6] || 'asked', day: r[7] || '', upd: r[8] || '' };
+    }).filter(function (x) { return x.id && x.dish; });
+    return REQS;
+  }
+  function rowOf(x) { return [x.id, x.at, x.kid, x.dish, x.rid, x.note, x.status, x.day, new Date().toISOString()]; }
+  async function saveReq(x) {
+    /* Find the row again by ID right before writing, in case rows moved. */
+    await readReqs();
+    var cur = REQS.find(function (y) { return y.id === x.id; });
+    if (!cur) throw new Error('request not found');
+    await sheets('PUT', TAB + '!A' + cur.row + ':I' + cur.row, 'valueInputOption=RAW', [rowOf(x)]);
+  }
+
+  /* ── Dates ── */
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function today() { return ymd(new Date()); }
+  function dayName(s, long) {
+    var d = new Date(s + 'T12:00:00');
+    if (s === today()) return 'Tonight';
+    var t = new Date(); t.setDate(t.getDate() + 1);
+    if (s === ymd(t)) return 'Tomorrow';
+    return d.toLocaleDateString('en-US', long ? { weekday: 'long', month: 'short', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function nextDays(n) { var out = [], d = new Date(); for (var i = 0; i < n; i++) { out.push(ymd(d)); d.setDate(d.getDate() + 1); } return out; }
+  function mins(m) { return !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
+  function nameOf(k) { var p = PEOPLE.find(function (x) { return x[0] === k; }); return p ? p[1] : k; }
+
+  /* ── Menu strip: approved meals from today on ── */
+  function renderMenu() {
+    var t = today();
+    var on = REQS.filter(function (x) { return x.status === 'approved' && x.day >= t; })
+      .sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+    $('ml-menu').innerHTML = on.length ? on.map(function (x) {
+      var r = BYID[x.rid];
+      return '<div class="ml-day' + (x.day === t ? ' today' : '') + '"><div class="d">' + esc(dayName(x.day)) + '</div>' +
+        '<div class="n">' + (r ? esc(r.emoji) + ' ' : '') + esc(x.dish) + '</div><div class="by">' + esc(nameOf(x.kid)) + '’s pick</div></div>';
+    }).join('') : '<span class="ml-empty">Nothing planned yet. Ask for something yummy below!</span>';
+  }
+
+  /* ── Who's choosing ── */
+  function renderWho() {
+    $('ml-who').innerHTML = PEOPLE.map(function (p) {
+      return '<button type="button" class="ml-kid" data-who="' + p[0] + '" aria-pressed="' + (who === p[0]) + '">' +
+        '<img src="' + ICONS + p[0] + '.svg" alt="" onerror="this.style.display=\'none\'">' + esc(p[1]) + '</button>';
+    }).join('');
+    var mine = REQS.filter(function (x) { return x.kid === who && (x.status === 'asked' || (x.status === 'approved' && x.day >= today()) ||
+      ((x.status === 'declined' || x.status === 'made') && (Date.now() - new Date(x.upd || x.at)) < 3 * 864e5)); });
+    if (!who) { $('ml-mine').innerHTML = 'Tap your name, then pick a dish.'; return; }
+    $('ml-mine').innerHTML = mine.length ? '<b>' + esc(nameOf(who)) + '’s requests:</b> ' + mine.map(function (x) {
+      var s = x.status === 'asked' ? '🕐 waiting for a grown-up' : x.status === 'approved' ? '🎉 ' + dayName(x.day) :
+              x.status === 'made' ? '😋 made it!' : '🙅 not this time';
+      return '<span class="ml-chip-st">' + esc(x.dish) + ' · ' + esc(s) + '</span>';
+    }).join('') : '<b>' + esc(nameOf(who)) + '</b>, pick a dish you’d love!';
+  }
+  function openCount(k) { return REQS.filter(function (x) { return x.kid === k && x.status === 'asked'; }).length; }
+  function openFor(rid) { return REQS.find(function (x) { return x.rid === rid && (x.status === 'asked' || (x.status === 'approved' && x.day >= today())); }); }
+
+  /* ── Recipes ── */
+  var TABS = [['top','⭐ Family picks'],['Dinner','🍝 Dinner'],['Breakfast','🍳 Breakfast'],['Sides','🥦 Sides'],['Treats','🍰 Treats'],['all','Everything']];
+  function isTop(r) { return r.tried || (r.favs && r.favs.length); }
+  function visible() {
+    var s = q.trim().toLowerCase();
+    return RECIPES.filter(function (r) {
+      if (s) return (r.name + ' ' + (r.cuisine || '') + ' ' + (r.about || '')).toLowerCase().indexOf(s) !== -1;
+      if (tab === 'top') return isTop(r);
+      if (tab === 'all') return true;
+      return r.kind === tab;
+    });
+  }
+  function renderTabs() {
+    $('ml-tabs').innerHTML = TABS.map(function (t) {
+      return '<button type="button" class="ml-tab" data-tab="' + t[0] + '" aria-pressed="' + (tab === t[0] && !q) + '">' + t[1] + '</button>';
+    }).join('');
+  }
+  function tags(r) {
+    var h = '';
+    if (openFor(r.id)) h += '<span class="ml-tag req">Requested</span>';
+    if (r.favs && r.favs.length) h += '<span class="ml-tag fav">♥ ' + esc(r.favs.join(', ')) + '</span>';
+    if (r.tried) h += '<span class="ml-tag ok">Tried &amp; true</span>';
+    return h;
+  }
+  function renderGrid() {
+    var v = visible();
+    if (tab === 'top' && !q && !v.length) { tab = 'Dinner'; renderTabs(); v = visible(); }
+    $('ml-grid').innerHTML = v.slice(0, shown).map(function (r) {
+      var m = [mins(r.min), r.cuisine].filter(Boolean).join(' · ');
+      return '<button type="button" class="ml-card" data-id="' + esc(r.id) + '"><span class="e" aria-hidden="true">' + esc(r.emoji) + '</span>' +
+        '<span class="n">' + esc(r.name) + '</span>' + (m ? '<span class="m">' + esc(m) + '</span>' : '') +
+        '<span class="ml-tags">' + tags(r) + '</span></button>';
+    }).join('');
+    $('ml-more').hidden = v.length <= shown;
+    $('ml-none').hidden = v.length > 0;
+  }
+  function renderAll() { renderMenu(); renderWho(); renderTabs(); renderGrid(); if (parent) renderAdmin(); }
+
+  /* ── Detail + request ── */
+  var openId = null;
+  function openDish(id) {
+    var r = BYID[id]; if (!r) return;
+    openId = id;
+    var already = openFor(id);
+    var n = who ? openCount(who) : 0;
+    var btn;
+    if (already) btn = '<p><b>' + esc(nameOf(already.kid)) + '</b> already asked for this' +
+      (already.status === 'approved' ? ', and it’s on the menu for ' + esc(dayName(already.day, true)) + '! 🎉' : '. A grown-up will decide soon.') + '</p>';
+    else if (!who) btn = '<p>Who’s asking?</p><div class="ml-who" style="margin:0">' + PEOPLE.map(function (p) {
+      return '<button type="button" class="ml-kid" data-pick="' + p[0] + '"><img src="' + ICONS + p[0] + '.svg" alt="" onerror="this.style.display=\'none\'">' + esc(p[1]) + '</button>'; }).join('') + '</div>';
+    else if (n >= MAX_OPEN) btn = '<p>' + esc(nameOf(who)) + ', you already have ' + MAX_OPEN + ' requests waiting. Wait for a grown-up to pick one first.</p>';
+    else btn = '<button type="button" class="ml-go" id="ml-ask">🙋 ' + esc(nameOf(who)) + ' wants this!</button>';
+    $('ml-box').innerHTML = '<div class="e" aria-hidden="true">' + esc(r.emoji) + '</div><h3 id="ml-dname">' + esc(r.name) + '</h3>' +
+      (r.about ? '<p>' + esc(r.about) + '</p>' : '') +
+      '<p class="ml-note">' + esc([r.kind, r.cuisine, mins(r.min)].filter(Boolean).join(' · ')) + '</p>' +
+      '<div class="ml-tags" style="justify-content:center">' + tags(r) + '</div>' + btn +
+      '<div><button type="button" class="ml-plain" id="ml-close">Back</button></div><div class="ml-msg" id="ml-dmsg" role="status"></div>';
+    $('ml-sheet').hidden = false;
+    ($('ml-ask') || $('ml-close')).focus();
+  }
+  function closeDish() { $('ml-sheet').hidden = true; openId = null; }
+  async function ask() {
+    var r = BYID[openId], b = $('ml-ask'); if (!r || !b) return;
+    b.disabled = true; b.textContent = 'Sending…';
+    try {
+      await readReqs();
+      if (openFor(r.id)) { openDish(r.id); return; }
+      var x = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), kid: who,
+                dish: r.name, rid: r.id, note: '', status: 'asked', day: '' };
+      await sheets('POST', TAB + '!A:I:append', 'valueInputOption=RAW&insertDataOption=INSERT_ROWS', [rowOf(x)]);
+      await readReqs();
+      renderAll();
+      $('ml-box').innerHTML = '<div class="e">🎉</div><h3>Asked!</h3><p>A grown-up will look at <b>' + esc(r.name) + '</b> soon.</p>' +
+        '<button type="button" class="ml-go" id="ml-close">Yay!</button>';
+      $('ml-close').focus();
+    } catch (e) {
+      console.error(e);
+      b.disabled = false; b.textContent = 'Try again';
+      $('ml-dmsg').textContent = 'That didn’t send. Check the internet and try again.'; $('ml-dmsg').className = 'ml-msg err';
+    }
+  }
+
+  /* ── Parents: approve, pick a day, mark made ── */
+  async function hashPin(pin) {
+    var enc = new TextEncoder();
+    var key = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(PIN_SALT), iterations: PIN_ITER }, key, 256);
+    return Array.from(new Uint8Array(bits)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  function readTries() { try { return JSON.parse(localStorage.getItem(TRIES_KEY)) || { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } }
+  function setParent(on) {
+    parent = on;
+    $('ml-lock').hidden = on; $('ml-admin').hidden = !on; $('ml-relock').hidden = !on;
+    if (on) renderAdmin();
+  }
+  function renderAdmin() {
+    var t = today(), days = nextDays(7);
+    var asked = REQS.filter(function (x) { return x.status === 'asked'; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+    var planned = REQS.filter(function (x) { return x.status === 'approved'; }).sort(function (a, b) { return a.day < b.day ? -1 : 1; });
+    function dayBtns(x) {
+      return '<div class="ml-days">' + days.map(function (d) {
+        return '<button type="button" class="ml-sm' + (x.day === d ? ' yes' : '') + '" data-act="day" data-id="' + esc(x.id) + '" data-day="' + d + '">' + esc(dayName(d)) + '</button>';
+      }).join('') + '</div>';
+    }
+    var h = '<p class="ml-note" style="margin:0 0 0.4em">Pick a day to put a request on the menu.</p>';
+    h += asked.length ? asked.map(function (x) {
+      return '<div class="ml-rq"><div class="t"><b>' + esc(x.dish) + '</b><span>' + esc(nameOf(x.kid)) + ' asked ' +
+        esc(new Date(x.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) + '</span></div>' + dayBtns(x) +
+        '<button type="button" class="ml-sm no" data-act="decline" data-id="' + esc(x.id) + '">Not this time</button></div>';
+    }).join('') : '<p class="ml-empty">No new requests.</p>';
+    if (planned.length) {
+      h += '<h2 style="margin-top:1em">Planned</h2>' + planned.map(function (x) {
+        var past = x.day < t;
+        return '<div class="ml-rq"><div class="t"><b>' + esc(x.dish) + '</b><span>' + esc(nameOf(x.kid)) + '’s pick · ' + esc(dayName(x.day, true)) +
+          (past ? ' (past)' : '') + '</span></div>' +
+          '<button type="button" class="ml-sm yes" data-act="made" data-id="' + esc(x.id) + '">We made it</button>' +
+          '<button type="button" class="ml-sm" data-act="move" data-id="' + esc(x.id) + '">Change day</button>' +
+          '<button type="button" class="ml-sm no" data-act="drop" data-id="' + esc(x.id) + '">Take off menu</button></div>';
+      }).join('');
+    }
+    h += '<div class="ml-msg" id="ml-amsg" role="status"></div>';
+    $('ml-admin').innerHTML = h;
+  }
+  async function act(btn) {
+    var x = REQS.find(function (y) { return y.id === btn.dataset.id; }); if (!x) return;
+    var a = btn.dataset.act, next = Object.assign({}, x);
+    if (a === 'day') { next.status = 'approved'; next.day = btn.dataset.day; }
+    else if (a === 'decline') next.status = 'declined';
+    else if (a === 'made') next.status = 'made';
+    else if (a === 'move' || a === 'drop') { next.status = 'asked'; next.day = ''; if (a === 'drop') next.status = 'declined'; }
+    $('ml-admin').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    try { await saveReq(next); await readReqs(); renderAll(); }
+    catch (e) { console.error(e); renderAdmin(); $('ml-amsg').textContent = 'Couldn’t save that. Try again.'; $('ml-amsg').className = 'ml-msg err'; }
+  }
+  $('ml-lock').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var input = $('ml-pin'), msg = $('ml-pinmsg'), go = $('ml-unlock');
+    if (go.disabled || !input.value) return;
+    var tries = readTries();
+    if (Date.now() < tries.until) { msg.textContent = 'Too many tries. Wait a minute.'; return; }
+    go.disabled = true; go.textContent = 'Checking…'; msg.textContent = '';
+    try {
+      if (await hashPin(input.value) === PIN_HASH) {
+        localStorage.removeItem(TRIES_KEY);
+        if ($('ml-keep').checked) localStorage.setItem(KEEP_KEY, PIN_HASH);
+        setParent(true);
+      } else {
+        tries.n += 1; if (tries.n >= 5) tries = { n: 0, until: Date.now() + 60000 };
+        localStorage.setItem(TRIES_KEY, JSON.stringify(tries));
+        msg.textContent = tries.until > Date.now() ? 'Too many tries. Wait a minute.' : 'That PIN isn’t right.';
+      }
+    } catch (err) { console.error(err); msg.textContent = 'Couldn’t check the PIN on this device.'; }
+    input.value = ''; go.disabled = false; go.textContent = 'Unlock';
+  });
+  $('ml-relock').addEventListener('click', function () { localStorage.removeItem(KEEP_KEY); $('ml-keep').checked = false; setParent(false); });
+
+  /* ── Events ── */
+  $('ml-who').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-who]'); if (!b) return;
+    who = who === b.dataset.who ? '' : b.dataset.who; localStorage.setItem('mealWho', who); renderWho(); });
+  $('ml-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tab]'); if (!b) return;
+    tab = b.dataset.tab; q = ''; $('ml-q').value = ''; shown = PAGE; renderTabs(); renderGrid(); });
+  $('ml-q').addEventListener('input', function (e) { q = e.target.value; shown = PAGE; renderTabs(); renderGrid(); });
+  $('ml-more').addEventListener('click', function () { shown += PAGE; renderGrid(); });
+  $('ml-grid').addEventListener('click', function (e) { var b = e.target.closest('[data-id]'); if (b) openDish(b.dataset.id); });
+  $('ml-sheet').addEventListener('click', function (e) {
+    if (e.target.id === 'ml-sheet' || e.target.closest('#ml-close')) return closeDish();
+    if (e.target.closest('#ml-ask')) return ask();
+    var p = e.target.closest('[data-pick]');
+    if (p) { who = p.dataset.pick; localStorage.setItem('mealWho', who); renderWho(); openDish(openId); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('ml-sheet').hidden) closeDish(); });
+  $('ml-admin').addEventListener('click', function (e) { var b = e.target.closest('[data-act]'); if (b) act(b); });
+
+  /* ── Load ── */
+  (async function () {
+    try {
+      var d = await (await fetch(DATA, { cache: 'no-cache' })).json();
+      RECIPES = d.recipes || []; RECIPES.forEach(function (r) { BYID[r.id] = r; });
+    } catch (e) { console.error(e); $('ml-sub').textContent = 'The recipe list didn’t load. Try reloading.'; }
+    try { await readReqs(); } catch (e) { console.error(e); $('ml-menu').innerHTML = '<span class="ml-empty">Couldn’t load requests right now.</span>'; }
+    renderAll();
+    if (localStorage.getItem(KEEP_KEY) === PIN_HASH) setParent(true);
+    if (location.hash === '#parents') $('ml-parents').scrollIntoView();
+    /* Keep the TV fresh: re-read requests every 2 minutes while the page is open. */
+    setInterval(function () { if ($('ml-sheet').hidden) readReqs().then(renderAll).catch(function () {}); }, 120000);
+  })();
+})();
+</script>
