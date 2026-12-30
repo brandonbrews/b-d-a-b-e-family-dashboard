@@ -71,7 +71,7 @@ title: Home
 
     /* ── CLOCK / WEATHER ── */
     .bottom-ui {
-        position: fixed; bottom: 28px; left: 0; width: 100%;
+        position: fixed; bottom: 140px; left: 0; width: 100%;   /* above the album buttons and nav */
         display: flex; justify-content: space-between; align-items: flex-end;
         padding: 0 70px; z-index: 10;
     }
@@ -82,7 +82,6 @@ title: Home
     .weather-box, .weather-box * { pointer-events: none !important; }
     .clock-box {
         text-align: right; text-shadow: 0 4px 20px rgba(0,0,0,0.5);
-        margin-bottom: 84px;   /* keep the clock clear of the nav bar on the TV */
     }
     #time-display {
         font-size: 10rem; font-weight: 900; line-height: 0.8;
@@ -130,7 +129,7 @@ title: Home
 
     /* ── BG SELECTOR — intentionally smaller/subtler than the main nav ── */
     .bg-selector {
-        position: fixed; bottom: 112px; left: 50%;
+        position: fixed; bottom: 100px; left: 50%;
         transform: translateX(-50%);
         z-index: 1001; display: flex; gap: 4px;
         background: rgba(0,0,0,0.45); backdrop-filter: blur(8px);

@@ -99,6 +99,7 @@
             -webkit-tap-highlight-color: transparent; touch-action: manipulation;
             padding: 4px 0;
         }
+        .nav-more-btn { font-size: 1.35rem; letter-spacing: 1.5px; }
         .nav-more-btn.active { color: #fff; border-bottom: 2px solid rgba(255,255,255,0.7); }
         .nav-more-menu {
             display: none;
@@ -120,6 +121,15 @@
         }
         .nav-more-menu a:active, .nav-more-menu a:hover { background: rgba(255,255,255,0.1); }
         .nav-more-menu a.active { color: #fff; background: rgba(255,255,255,0.14); }
+
+        /* ── MID-SIZE SCREENS (e.g. a 1366px Chromebook): the script below drops the
+           family name first, then moves links from the right into "More" until it fits ── */
+        .nav-container.fit-compact { padding: 12px 32px; gap: 24px; }
+        .nav-container.fit-compact .nav-logo,
+        .nav-container.fit-compact .nav-divider { display: none; }
+        .nav-container.fit-compact .nav-links { gap: 28px; }
+        .nav-links a.nav-hidden { display: none; }
+        .nav-container.fit-more .nav-more { display: block; }
 
         /* ── PHONES (portrait or landscape): full-width bar, extras go under "More" ── */
         @media (max-width: 900px), (max-height: 500px) {
@@ -208,18 +218,48 @@
                 if (isCurrent) a.classList.add('active');
             });
 
-            /* Phones: copy the extra links into the "More" menu */
+            /* Copy the extra links into the "More" menu. Phones show all of them there;
+               bigger screens only show the ones that didn't fit in the bar. */
+            var nav   = document.querySelector('.nav-container');
             var more  = document.getElementById('nav-more');
             var btn   = document.getElementById('nav-more-btn');
             var menu  = document.getElementById('nav-more-menu');
-            var extra = document.querySelectorAll('.nav-links a.nav-extra');
+            var extra = Array.prototype.slice.call(document.querySelectorAll('.nav-links a.nav-extra'));
             if (!extra.length) { more.style.setProperty('display', 'none', 'important'); return; }
-            extra.forEach(function(a) {
+            var copies = extra.map(function(a) {
                 var copy = a.cloneNode(true);
                 copy.classList.remove('nav-extra', 'nav-menu-only');
                 menu.appendChild(copy);
-                if (a.classList.contains('active')) btn.classList.add('active');
+                return copy;
             });
+            var phone = window.matchMedia('(max-width: 900px), (max-height: 500px)');
+
+            function fitNav() {
+                nav.classList.remove('fit-compact', 'fit-more');
+                extra.forEach(function(a) { a.classList.remove('nav-hidden'); });
+                if (!phone.matches) {
+                    var room = window.innerWidth - 16;
+                    var wide = function() { return Math.max(nav.offsetWidth, nav.scrollWidth) > room; };
+                    if (wide()) nav.classList.add('fit-compact');
+                    var bar = extra.filter(function(a) { return !a.classList.contains('nav-menu-only'); });
+                    while (wide() && bar.length) {
+                        nav.classList.add('fit-more');
+                        bar.pop().classList.add('nav-hidden');
+                    }
+                }
+                var activeInMenu = false;
+                extra.forEach(function(a, i) {
+                    var inMenu = phone.matches || a.classList.contains('nav-hidden') ||
+                                 a.classList.contains('nav-menu-only');
+                    copies[i].style.display = inMenu ? '' : 'none';
+                    if (inMenu && a.classList.contains('active')) activeInMenu = true;
+                });
+                btn.classList.toggle('active', activeInMenu);
+            }
+            fitNav();
+            window.addEventListener('resize', fitNav);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNav);
+
             function setOpen(open) {
                 more.classList.toggle('open', open);
                 btn.setAttribute('aria-expanded', open ? 'true' : 'false');
