@@ -12,15 +12,22 @@ const HoopsRules = (() => {
     hoopl: { name: 'Layups at the hoop', unit: 'makes', max: 10, court: true, how: ['Check that the court is dry first.', 'Shoot 5 layups from the right and 5 from the left.', 'Count the ones that go in.'] },
     hoops: { name: 'Shots at the hoop', unit: 'makes', max: 10, court: true, how: ['Check that the court is dry first.', 'Pick a spot close enough for good form and take 10 shots.', 'Count the ones that go in.'] }
   };
-  const GOALS = {
-    week: { name: 'Big week', need: t => t },
-    run: { name: 'Four-week run', need: () => 4 },
-    total: { name: 'Dribble machine', need: t => t },
-    weak: { name: 'Weak hand, strong hand', need: () => 3 },
-    cross: { name: 'Quick crossover', need: () => 3 },
-    wall: { name: 'Square shooter', need: () => 2 }
+  // Each milestone has a level 2: the same skill, harder. It opens once level 1 is paid, and pays again. unit is what the progress counts.
+  const FIRST = {
+    week: { name: 'Big week', unit: 'days' }, run: { name: 'Four-week run', unit: 'weeks' }, total: { name: 'Dribble machine', unit: 'dribbles' },
+    weak: { name: 'Weak hand, strong hand', unit: 'days' }, cross: { name: 'Quick crossover', unit: 'days' }, wall: { name: 'Square shooter', unit: 'days' }
   };
-  const TARGETS = { week: 5, total: 2500, weak: 20, cross: 16, wall: 8 }, WEEK = 3;
+  const GOALS = {};
+  for (const [id, g] of Object.entries(FIRST)) { GOALS[id] = { ...g, level: 1 }; GOALS[id + '2'] = { ...g, name: g.name + ' level 2', level: 2, after: id }; }
+  GOALS.week2.unit = 'weeks';
+  const TARGETS = { week: 5, week2: 2, run2: 8, total: 2500, total2: 10000, weak: 20, weak2: 35, cross: 16, cross2: 35, wall: 8, wall2: 9 }, WEEK = 3;
+  // A player's targets, with the usual ones filled in. Level 2 is never easier than level 1, whatever the numbers say.
+  function targetsOf(own) {
+    const t = { ...TARGETS, ...own };
+    for (const id of ['total', 'weak', 'cross']) t[id + '2'] = Math.max(t[id + '2'], t[id] + 1);
+    t.wall2 = Math.max(t.wall2, t.wall); t.run2 = Math.max(t.run2, 5); t.week2 = Math.max(t.week2, 2);
+    return t;
+  }
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -33,25 +40,27 @@ const HoopsRules = (() => {
   function weeks(list) { const w = {}; for (const d of new Set(list.map(x => x.day))) { const m = monday(d); w[m] = (w[m] || 0) + 1; } return w; }
   // Weeks in a row with 3 practice days. A week still in progress never breaks the run.
   function streak(list, today) { const w = weeks(list); let m = monday(today), n = 0; if ((w[m] || 0) < WEEK) m = add(m, -7); while ((w[m] || 0) >= WEEK) { n++; m = add(m, -7); } return n; }
-  function longest(list) { const w = weeks(list); let best = 0; for (const m of Object.keys(w)) { let n = 0, k = m; while ((w[k] || 0) >= WEEK) { n++; k = add(k, 7); } best = Math.max(best, n); } return best; }
+  function longest(list, perWeek = WEEK) { const w = weeks(list); let best = 0; for (const m of Object.keys(w)) { let n = 0, k = m; while ((w[k] || 0) >= perWeek) { n++; k = add(k, 7); } best = Math.max(best, n); } return best; }
 
   function goals(list, targets) {
-    const all = sorted(list), t = { ...TARGETS, ...targets }, of = d => all.filter(x => x.drill === d);
-    const days = (rows, ok) => new Set(rows.filter(ok).map(x => x.day)).size;
-    const out = {};
-    const put = (id, have, text) => { const need = GOALS[id].need(t[id]); out[id] = { id, best: of(id).length && id !== 'wall' ? Math.max(...of(id).map(val)) : null, name: GOALS[id].name, have: Math.min(have, need), need, done: have >= need, text }; };
-    put('week', Math.max(0, ...Object.values(weeks(all))), `Practice on ${t.week} different days in one week.`);
-    put('run', longest(all), 'Practice 3 days a week, 4 weeks in a row.');
-    put('total', all.filter(x => ['dribble', 'weak'].includes(x.drill)).reduce((s, x) => s + x.n, 0), `Log ${t.total.toLocaleString('en-US')} dribbles in all. Both dribbling drills count.`);
-    for (const [id, noun] of [['weak', 'weak-hand dribbles'], ['cross', 'crossovers']]) {
-      const rows = of(id), goal = rows.length ? rows[0].n + t[id] : null;
-      put(id, goal === null ? 0 : days(rows, x => x.n >= goal), goal === null ? `Log your first score. Your goal will be ${t[id]} more than that.` : `Get ${goal} ${noun} in 30 seconds, on 3 different days. That’s ${t[id]} more than your first score.`);
+    const all = sorted(list), t = targetsOf(targets), of = d => all.filter(x => x.drill === d), out = {};
+    const days = (rows, ok) => new Set(rows.filter(ok).map(x => x.day)).size, top = rows => rows.length ? Math.max(...rows.map(val)) : null;
+    const put = (id, have, need, text, best = null) => { out[id] = { id, ...GOALS[id], best, have: Math.min(have, need), need, done: have >= need, text }; };
+    put('week', Math.max(0, ...Object.values(weeks(all))), t.week, `Practice on ${t.week} different days in one week.`);
+    put('week2', longest(all, t.week), t.week2, `Practice on ${t.week} days a week, ${t.week2} weeks in a row.`);
+    put('run', longest(all), 4, `Practice ${WEEK} days a week, 4 weeks in a row.`);
+    put('run2', longest(all), t.run2, `Practice ${WEEK} days a week, ${t.run2} weeks in a row.`);
+    const sum = all.filter(x => ['dribble', 'weak'].includes(x.drill)).reduce((s, x) => s + x.n, 0);
+    for (const id of ['total', 'total2']) put(id, sum, t[id], `Log ${t[id].toLocaleString('en-US')} dribbles in all. Both dribbling drills count.`);
+    for (const [drill, noun] of [['weak', 'weak-hand dribbles'], ['cross', 'crossovers']]) for (const id of [drill, drill + '2']) {
+      const rows = of(drill), goal = rows.length ? rows[0].n + t[id] : null;
+      put(id, goal === null ? 0 : days(rows, x => x.n >= goal), 3, goal === null ? `Log your first score. Your goal will be ${t[id]} more than that.` : `Get ${goal} ${noun} in 30 seconds, on 3 different days. That’s ${t[id]} more than your first score.`, top(rows));
     }
-    put('wall', days(of('wall'), x => x.r >= t.wall && x.l >= t.wall), `Hit the line ${t.wall} out of 10 on both sides, on 2 different days.`);
+    for (const [id, need] of [['wall', 2], ['wall2', 3]]) put(id, days(of('wall'), x => x.r >= t[id] && x.l >= t[id]), need, `Hit the line ${t[id]} out of 10 on both sides, on ${need} different days.`);
     return Object.values(out);
   }
-  // open → waiting (a parent hasn't looked yet) → paid. "Not yet" holds it until the next practice is logged.
-  function state(goal, kid, count) { const c = kid.claims[goal.id]; if (c === 'paid') return 'paid'; if (!goal.done) return 'open'; return typeof c === 'number' && count <= c ? 'held' : 'waiting'; }
+  // locked (level 1 isn't paid yet) → open → waiting (a parent hasn't looked yet) → paid. "Not yet" holds it until the next practice is logged.
+  function state(goal, kid, count) { const c = kid.claims[goal.id]; if (c === 'paid') return 'paid'; if (goal.after && kid.claims[goal.after] !== 'paid') return 'locked'; if (!goal.done) return 'open'; return typeof c === 'number' && count <= c ? 'held' : 'waiting'; }
 
   /* Everything is read back from two tabs the dashboard already has, both only ever added to:
    * LearningLog: Timestamp, Kid, ResourceID, Title, Category, Minutes, Rating, Note
@@ -63,7 +72,7 @@ const HoopsRules = (() => {
   const KIDS = ['Asa', 'Bowden'], PAID = 'Practice Milestone', UNPAID = 'UNDO Practice Milestone', PAY = 50;
   const minutes = d => d === 'wall' ? 5 : DRILLS[d].max ? 4 : 2;
   const note = x => x.drill === 'wall' ? `${x.r} right, ${x.l} left` : String(x.n);
-  const LIMITS = { week: 7, total: 100000, weak: 200, cross: 200, wall: 10, pay: 500 };
+  const LIMITS = { week: 7, week2: 26, run2: 52, total: 100000, total2: 200000, weak: 200, weak2: 250, cross: 200, cross2: 250, wall: 10, wall2: 10, pay: 500 };
   const row = (ts, kid, x) => [ts, kid, 'HP-' + x.drill, DRILLS[x.drill].name, 'Sports', minutes(x.drill), '', note(x)];
   const removeRow = (ts, kid, x) => [ts, kid, 'HP-remove', 'Removed: ' + DRILLS[x.drill].name, 'Sports', -minutes(x.drill), '', x.ts];
   const settingRow = (ts, kid, type, text) => [ts, kid, 'HP-' + type, type === 'hold' ? 'Milestone: not yet' : 'Milestone setting', 'Sports', 0, '', text];
@@ -93,6 +102,6 @@ const HoopsRules = (() => {
   }
   const goalsFor = kid => goals(kid.log, kid.targets).map(g => ({ ...g, state: state(g, kid, kid.log.length) }));
 
-  return { DRILLS, GOALS, TARGETS, WEEK, iso, parse, add, monday, val, weeks, streak, longest, goals, state, sorted, KIDS, PAID, UNPAID, LIMITS, row, removeRow, settingRow, read, goalsFor, note };
+  return { DRILLS, GOALS, TARGETS, targetsOf, WEEK, iso, parse, add, monday, val, weeks, streak, longest, goals, state, sorted, KIDS, PAID, UNPAID, LIMITS, row, removeRow, settingRow, read, goalsFor, note };
 })();
 if (typeof module !== 'undefined') module.exports = HoopsRules;

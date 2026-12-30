@@ -373,8 +373,13 @@ title: Parents
 
   function drawHoops() {
     var list = '', targets = '';
-    var names = { week: 'Big week: practice days', total: 'Dribbles in all', weak: 'Weak hand: more than first score',
-      cross: 'Crossovers: more than first score', wall: 'Square: hits out of 10 per side' };
+    var names = {
+      week: 'Big week: practice days', week2: 'Big week level 2: weeks in a row', run2: 'Weekly run level 2: weeks in a row',
+      total: 'Dribbles in all', total2: 'Dribbles in all, level 2',
+      weak: 'Weak hand: more than first score', weak2: 'Weak hand level 2: more than first score',
+      cross: 'Crossovers: more than first score', cross2: 'Crossovers level 2: more than first score',
+      wall: 'Square: hits out of 10 per side', wall2: 'Square level 2: hits out of 10 per side'
+    };
     function field(kid, id, label, value) {
       var fid = 'pb-t-' + kid + '-' + id;
       return '<li><label for="' + fid + '">' + label + '</label><input id="' + fid + '" type="number" inputmode="numeric" min="1" max="' +
@@ -388,7 +393,7 @@ title: Parents
           '<button type="button" data-do="hold"' + at + '>Not yet</button></span></li>';
       });
       targets += '<h3>' + k + '</h3><ul>' + Object.keys(names).map(function (id) {
-        return field(k, id, names[id], hoops.kids[k].targets[id] || R.TARGETS[id]);
+        return field(k, id, names[id], R.targetsOf(hoops.kids[k].targets)[id]);
       }).join('') + '</ul>';
     });
     $('pb-hoops').hidden = false;
