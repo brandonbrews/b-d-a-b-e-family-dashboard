@@ -79,6 +79,12 @@
             touch-action: manipulation;
             padding: 4px 0;
         }
+        /* Emoji are taller than the text, so centre every link on the same line */
+        .nav-links { align-items: center; }
+        .nav-links a, .nav-more-menu a {
+            display: inline-flex; align-items: center; gap: 0.4em; line-height: 1.2;
+        }
+        .nav-ico { font-size: 0.9em; line-height: 1; }
         .nav-links a:hover { color: #fff; }
         .nav-links a.active {
             color: #fff;
@@ -99,7 +105,7 @@
             -webkit-tap-highlight-color: transparent; touch-action: manipulation;
             padding: 4px 0;
         }
-        .nav-more-btn { font-size: 1.35rem; letter-spacing: 1.5px; }
+        .nav-more-btn { font-size: 1.35rem; letter-spacing: 1.5px; line-height: 1.2; display: inline-flex; align-items: center; }
         .nav-more-btn.active { color: #fff; border-bottom: 2px solid rgba(255,255,255,0.7); }
         .nav-more-menu {
             display: none;
@@ -179,22 +185,22 @@
             <a href="{{ site.baseurl }}/map">Map</a>
             {% endif %}
             {% if site.show_reading %}
-            <a href="{{ '/reading/' | relative_url }}" class="nav-extra">📚 Reading</a>
+            <a href="{{ '/reading/' | relative_url }}" class="nav-extra"><span class="nav-ico">📚</span>Reading</a>
             {% endif %}
             {% if site.show_play %}
-            <a href="{{ site.baseurl }}/play/" class="nav-extra">🎲 Play</a>
+            <a href="{{ site.baseurl }}/play/" class="nav-extra"><span class="nav-ico">🎲</span>Play</a>
             {% endif %}
             {% if site.show_learn %}
-            <a href="{{ site.baseurl }}/learn/" class="nav-extra">🎓 Learn</a>
+            <a href="{{ site.baseurl }}/learn/" class="nav-extra"><span class="nav-ico">🎓</span>Learn</a>
             {% endif %}
             {% if site.show_workouts %}
-            <a href="{{ site.baseurl }}/workouts" class="nav-extra">💪 Workouts</a>
+            <a href="{{ site.baseurl }}/workouts" class="nav-extra"><span class="nav-ico">💪</span>Workouts</a>
             {% endif %}
             {% if site.show_meals %}
-            <a href="{{ '/meals/' | relative_url }}" class="nav-extra">🍽️ Meals</a>
+            <a href="{{ '/meals/' | relative_url }}" class="nav-extra"><span class="nav-ico">🍽️</span>Meals</a>
             {% endif %}
             {% if site.show_parents %}
-            <a href="{{ site.baseurl }}/parents" class="nav-extra nav-menu-only">🔒 Parents</a>
+            <a href="{{ site.baseurl }}/parents" class="nav-extra nav-menu-only"><span class="nav-ico">🔒</span>Parents</a>
             {% endif %}
             <div class="nav-more" id="nav-more">
                 <button type="button" class="nav-more-btn" id="nav-more-btn" aria-haspopup="true" aria-expanded="false">More ▴</button>
