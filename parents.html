@@ -48,8 +48,8 @@ title: Parents
     background: #1F2833; border: 1px solid #45A29E; border-radius: 16px; padding: 16px;
     box-shadow: 0 0 20px rgba(69,162,158,0.15);
   }
-  .pb-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .pb-name { font-size: 1.3rem; font-weight: 700; color: #fff; }
+  .pb-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .pb-name { flex: 1; font-size: 1.3rem; font-weight: 700; color: #fff; }
   .pb-total { font-size: 1.8rem; font-weight: 900; color: #66FCF1; }
   .pb-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .pb-add {
@@ -58,13 +58,25 @@ title: Parents
   }
   .pb-add:active { background: rgba(255,215,0,0.35); }
   .pb-undo {
-    margin-top: 10px; width: 100%; min-height: 44px; border-radius: 12px;
+    min-height: 44px; padding: 0 14px; border-radius: 12px;
     background: none; border: 1px solid rgba(255,255,255,0.2); color: #C5C6C7; font-size: 0.95rem;
   }
-  .pb-undo:disabled { opacity: 0.35; cursor: default; }
+  .pb-undo:disabled { visibility: hidden; }
+
+  /* ── Sections of the hub ── */
+  #pb-main h2 { color: #fff; font-size: 1.3rem; margin-bottom: 10px; }
+  #pb-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+  .pb-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .pb-links a {
+    display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 6px 10px;
+    border-radius: 12px; border: 1px solid rgba(102,252,241,0.4); background: rgba(102,252,241,0.08);
+    color: #66FCF1; font-size: 1rem; font-weight: 700; text-decoration: none; text-align: center;
+  }
+  .pb-links a:active { background: rgba(102,252,241,0.3); }
+  .pb-links a.pb-wide { grid-column: 1 / -1; }
+  .pb-note { margin-top: 10px; font-size: 0.9rem; }
+
   /* ── Hoops milestones ── */
-  #pb-hoops { margin-top: 16px; }
-  #pb-hoops h2 { color: #fff; font-size: 1.3rem; margin-bottom: 8px; }
   #pb-hoops li { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.15); }
   #pb-hoops li > span:first-child { flex: 1 1 240px; }
   #pb-hoops b { color: #fff; }
@@ -96,14 +108,35 @@ title: Parents
   </form>
 
   <div id="pb-main" hidden>
-    <h1>⭐ Give Space Bucks</h1>
+    <h1>Parents</h1>
     <div id="pb-status" role="status"></div>
+    <h2>⭐ Give space bucks</h2>
     <div id="pb-kids"></div>
+    <div id="pb-more">
+    <!-- The cellar app has its own sign-in, and Google sign-in doesn't work inside another page, so these open it in a new tab. -->
+    <section class="pb-card">
+      <h2>🍷 Cellar</h2>
+      <div class="pb-links">
+        <a class="pb-wide" href="https://cellar-scout-sommelier.lovable.app/" target="_blank" rel="noopener noreferrer">Open the cellar</a>
+        <a href="https://cellar-scout-sommelier.lovable.app/bottles" target="_blank" rel="noopener noreferrer">Bottles</a>
+        <a href="https://cellar-scout-sommelier.lovable.app/scan" target="_blank" rel="noopener noreferrer">Scan</a>
+        <a href="https://cellar-scout-sommelier.lovable.app/sommelier" target="_blank" rel="noopener noreferrer">Sommelier</a>
+        <a href="https://cellar-scout-sommelier.lovable.app/history" target="_blank" rel="noopener noreferrer">History</a>
+      </div>
+      <p class="pb-note">Opens in a new tab, with its own sign-in.</p>
+    </section>
+    {% if site.show_meals %}
+    <section class="pb-card">
+      <h2>🍽 Meals</h2>
+      <div class="pb-links"><a class="pb-wide" href="{{ site.baseurl }}/meals/#parents">Approve meal requests</a></div>
+    </section>
+    {% endif %}
     <section id="pb-hoops" class="pb-card" hidden>
       <h2>🏀 Hoops milestones</h2>
       <ul id="pb-hoops-list"></ul>
       <details><summary>Change targets</summary><div id="pb-hoops-targets"></div></details>
     </section>
+    </div>
     <button id="pb-lock-now" type="button">🔒 Lock this page</button>
   </div>
 </div>
@@ -117,7 +150,7 @@ title: Parents
 
   /* The PIN itself is not in this file, only a salted, slow-to-guess hash of it.
    * This keeps the kids out of the page. It doesn't protect the Sheet, because the
-   * proxy accepts writes from any page on this site. */
+   * proxy only asks for the family PIN. */
   var PIN_SALT  = 'a13aa5da88f84d90a3cd897ca25b3e01';
   var PIN_HASH  = '5ad07274790272f87dbd4c3d0dfb87748e789bb730bf479036049c8c4083d591';
   var PIN_ITER  = 600000;
@@ -261,8 +294,8 @@ title: Parents
   function card(name) {
     var el = document.createElement('div');
     el.className = 'pb-card'; el.dataset.kid = name;
-    el.innerHTML = '<div class="pb-top"><span class="pb-name"></span><span class="pb-total"></span></div>' +
-      '<div class="pb-btns"></div><button type="button" class="pb-undo"></button>';
+    el.innerHTML = '<div class="pb-top"><span class="pb-name"></span><button type="button" class="pb-undo"></button><span class="pb-total"></span></div>' +
+      '<div class="pb-btns"></div>';
     el.querySelector('.pb-name').textContent = name;
     AMOUNTS.forEach(function (n) {
       var b = document.createElement('button');
