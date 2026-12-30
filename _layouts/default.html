@@ -180,6 +180,9 @@
             {% if site.show_workouts %}
             <a href="{{ site.baseurl }}/workouts" class="nav-extra">💪 Workouts</a>
             {% endif %}
+            {% if site.show_meals %}
+            <a href="{{ '/meals/' | relative_url }}" class="nav-extra">🍽️ Meals</a>
+            {% endif %}
             {% if site.show_parents %}
             <a href="{{ site.baseurl }}/parents" class="nav-extra nav-menu-only">🔒 Parents</a>
             {% endif %}
