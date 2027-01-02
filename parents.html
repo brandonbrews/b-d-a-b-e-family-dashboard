@@ -63,6 +63,18 @@ title: Parents
   }
   .pb-undo:disabled { visibility: hidden; }
 
+  /* ── Reasons ── */
+  #pb-why { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  #pb-why button {
+    min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 0.9rem;
+    background: none; border: 1px solid rgba(255,255,255,0.3); color: #C5C6C7;
+  }
+  #pb-why button[aria-pressed="true"] { background: #66FCF1; border-color: #66FCF1; color: #0B0C10; font-weight: 700; }
+  #pb-why-text {
+    flex: 1 1 100%; max-width: 420px; min-height: 44px; padding: 0 14px; border-radius: 12px; font: inherit; font-size: 1rem;
+    border: 1px solid #45A29E; background: #1F2833; color: #fff;
+  }
+
   /* ── Sections of the hub ── */
   #pb-main h2 { color: #fff; font-size: 1.3rem; margin-bottom: 10px; }
   #pb-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
@@ -111,6 +123,8 @@ title: Parents
     <h1>Parents</h1>
     <div id="pb-status" role="status"></div>
     <h2>⭐ Give space bucks</h2>
+    <p id="pb-why-label" class="pb-note" style="margin: 0 0 8px">Pick a reason if you like, then tap an amount.</p>
+    <div id="pb-why" role="group" aria-labelledby="pb-why-label"></div>
     <div id="pb-kids"></div>
     <div id="pb-more">
     <!-- The cellar app has its own sign-in, and Google sign-in doesn't work inside another page, so these open it in a new tab. -->
@@ -147,6 +161,8 @@ title: Parents
   var SHEET_ID   = '1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU';
   var PROXY_BASE = 'https://sheets-proxy.brandonhorn.workers.dev';
   var AMOUNTS    = [5, 10, 25, 50];
+  var REASONS    = ['Extra nice', 'Helpful', 'Generous', 'Great R sounds', 'Good listening',
+                    'Kind to a sibling', 'Great effort', 'New challenge'];
 
   /* The PIN itself is not in this file, only a salted, slow-to-guess hash of it.
    * This keeps the kids out of the page. It doesn't protect the Sheet, because the
@@ -160,7 +176,7 @@ title: Parents
 
   var $ = function (id) { return document.getElementById(id); };
   var totals = {};              // kid name → balance shown on screen
-  var undo   = {};              // kid name → amounts given on this visit, newest last
+  var undo   = {};              // kid name → { n, why } given on this visit, newest last
   var queue  = Promise.resolve(); // saves run one at a time so quick taps all count
   var waiting = 0;
 
@@ -216,6 +232,7 @@ title: Parents
   function unlock() {
     $('pb-lock').hidden = true;
     $('pb-main').hidden = false;
+    buildReasons();
     loadKids();
     loadHoops();
   }
@@ -257,7 +274,7 @@ title: Parents
     });
   }
 
-  async function saveBucks(name, delta, action) {
+  async function saveBucks(name, delta, action, why) {
     var kid = (await readKids()).find(function (k) { return k.name === name; });
     if (!kid) throw new Error(name + ' is not in the Kids tab');
     var total = Math.max(0, kid.bucks + delta);
@@ -266,7 +283,7 @@ title: Parents
     /* The bucks are already saved here, so a log failure must not look like a failed save */
     try {
       await sheets('POST', 'Log!A1:append', 'valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS',
-        [[when, name, action, 'From parents page', delta]]);
+        [[when, name, action, why || 'From parents page', delta]]);
     } catch (e) { console.error('Log entry failed:', e); }
     return total;
   }
@@ -289,6 +306,35 @@ title: Parents
       console.error(e);
       status('Couldn’t load the balances. Check the connection and reopen this page.', true);
     }
+  }
+
+  /* The picked reason stays on, so it can cover several taps or several kids. Tapping it again clears it. */
+  function buildReasons() {
+    var box = $('pb-why'), text = document.createElement('input');
+    box.textContent = '';
+    text.id = 'pb-why-text'; text.type = 'text'; text.maxLength = 80; text.hidden = true;
+    text.placeholder = 'Type a reason'; text.setAttribute('aria-label', 'Your own reason');
+    REASONS.concat('Something else…').forEach(function (why, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = why; b.setAttribute('aria-pressed', 'false');
+      if (i < REASONS.length) b.dataset.why = why;
+      b.addEventListener('click', function () {
+        var on = b.getAttribute('aria-pressed') !== 'true';
+        box.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', String(on));
+        text.hidden = !(on && !b.dataset.why);
+        if (!text.hidden) text.focus();
+      });
+      box.appendChild(b);
+    });
+    box.appendChild(text);
+  }
+
+  function reason() {
+    var b = $('pb-why').querySelector('[aria-pressed="true"]');
+    if (!b) return '';
+    /* A leading = + - or @ would make the Sheet read the text as a formula */
+    return b.dataset.why || $('pb-why-text').value.trim().replace(/^[=+\-@\s]+/, '');
   }
 
   function card(name) {
@@ -314,17 +360,17 @@ title: Parents
     var list = undo[name] || [], u = el.querySelector('.pb-undo');
     el.querySelector('.pb-total').textContent = totals[name] + ' ⭐';
     u.disabled = !list.length;
-    u.textContent = list.length ? '↩ Undo +' + list[list.length - 1] : '↩ Undo';
+    u.textContent = list.length ? '↩ Undo +' + list[list.length - 1].n : '↩ Undo';
   }
 
-  function change(name, delta, action, doneText, onFail) {
+  function change(name, delta, action, why, doneText, onFail) {
     totals[name] = Math.max(0, totals[name] + delta);
     refresh(name);
     status('Saving…');
     waiting++;
     queue = queue.then(async function () {
       try {
-        var saved = await saveBucks(name, delta, action);
+        var saved = await saveBucks(name, delta, action, why);
         waiting--;
         if (!waiting) { totals[name] = saved; status(doneText); }
       } catch (e) {
@@ -339,16 +385,17 @@ title: Parents
   }
 
   function give(name, n) {
-    (undo[name] = undo[name] || []).push(n);
-    change(name, n, 'Parent Bonus', '+' + n + ' for ' + name + ' saved ⭐', function () {
-      undo[name].splice(undo[name].lastIndexOf(n), 1);
+    var gift = { n: n, why: reason() };
+    (undo[name] = undo[name] || []).push(gift);
+    change(name, n, 'Parent Bonus', gift.why, '+' + n + ' for ' + name + ' saved ⭐' + (gift.why ? ' ' + gift.why : ''), function () {
+      undo[name] = undo[name].filter(function (g) { return g !== gift; });
     });
   }
 
   function takeBack(name) {
-    var n = (undo[name] || []).pop();
-    if (!n) return;
-    change(name, -n, 'UNDO Parent Bonus', 'Took back ' + n + ' from ' + name, function () { undo[name].push(n); });
+    var gift = (undo[name] || []).pop();
+    if (!gift) return;
+    change(name, -gift.n, 'UNDO Parent Bonus', gift.why, 'Took back ' + gift.n + ' from ' + name, function () { undo[name].push(gift); });
   }
 
   /* ── Hoops milestones (the /hoops/ page; hoops-rules.js says what is stored where) ── */
