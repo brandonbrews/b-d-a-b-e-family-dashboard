@@ -78,7 +78,7 @@ permalink: /learn/
   const SHEET_ID="1Sj_yeVYQO_UVwXaXLLdZU0SxiW9Qd2EHCQH_vwhhQHU";
   const LIB_TAB="LearningLibrary", LOG_TAB="LearningLog";
   const BASE="{{ site.baseurl }}";
-  const CATS={"Math":"➗","Coding":"💻","Reading & Writing":"📚","Science & Nature":"🔬","Spanish":"🗣️","Making":"🛠️","Logic & Games":"♟️","World":"🌎","Art & Music":"🎨","Sports":"🏀"};
+  const CATS={"Math":"➗","Coding":"💻","Reading & Writing":"📚","Speech":"🎤","Science & Nature":"🔬","Spanish":"🗣️","Making":"🛠️","Logic & Games":"♟️","World":"🌎","Art & Music":"🎨","Sports":"🏀"};
 
   const $=s=>document.querySelector("#learn "+s);
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -131,7 +131,7 @@ permalink: /learn/
   function weight(){const m=catMin(14);return r=>{const cw=1/(1+(m[r.category]||0)/30),ld=lastDone(r.id),d=ld?(Date.now()-ld)/864e5:99;return cw*Math.min(2,.3+d/7)}}
   function pickW(a,w){if(!a.length)return;const ws=a.map(w);let x=Math.random()*ws.reduce((p,c)=>p+c,0);for(let i=0;i<a.length;i++){x-=ws[i];if(x<=0)return a[i]}return a[a.length-1]}
   const keys=Object.keys(CATS);
-  const catList=()=>[...new Set(lib.filter(r=>same(r.active,"true")).map(r=>r.category))].sort((a,b)=>{const i=keys.indexOf(a),j=keys.indexOf(b);return(i<0?99:i)-(j<0?99:j)});
+  const catList=()=>[...new Set(lib.filter(fits).map(r=>r.category))].sort((a,b)=>{const i=keys.indexOf(a),j=keys.indexOf(b);return(i<0?99:i)-(j<0?99:j)});
   const emoji=c=>CATS[c]||"⭐";
 
   function tile(r,cls,label){return `<button class="${cls}" data-id="${esc(r.id)}">${label?`<div class="lbl">${label}</div>`:""}<div class="ic">${esc(r.icon||emoji(r.category))}</div>${cls==="tile"?`<div class="t">${esc(r.title)}<small>${esc(r.minutes)} min · ${esc(r.type)}</small></div>`:`<div class="tt">${esc(r.title)}</div><small>${esc(r.minutes)} min · ${esc(r.type)}</small>`}</button>`}
@@ -184,7 +184,7 @@ permalink: /learn/
 
   document.addEventListener("click",e=>{
     const b=e.target.closest("#learn button");if(!b)return;const d=b.dataset;
-    if(d.k){kid=d.k;ls.set("learnKid",kid);$("#quest").innerHTML="";renderAll()}
+    if(d.k){kid=d.k;ls.set("learnKid",kid);if(!catList().includes(cat))cat="";$("#quest").innerHTML="";renderAll()}
     else if(d.m!==undefined){maxMin=+d.m;renderKids();renderGrid()}
     else if(d.c!==undefined){cat=d.c;renderCats();renderGrid()}
     else if(d.id){const r=lib.find(x=>x.id===d.id);if(r)open(r)}
