@@ -47,6 +47,7 @@ show_map:          true
 show_upload:       false
 show_reading:      true             # 40 Book Challenge tracker
 show_play:        true              # play options
+play_arcade_url:  "https://brandonbrews.github.io/family-games/"   # the kids' web games, shown as "Our games" on Play
 show_learn:       true              # learning hub
 show_workouts:    true              # family workout leaderboard
 show_meals:        true              # kids request meals from the family recipes

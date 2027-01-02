@@ -7,12 +7,13 @@ permalink: /play/
 .play{--red:#E3000B;--blue:#0A6CC2;--green:#1F9D55;--yellow:#FFD500;--ink:rgba(16,12,36,.8);--line:rgba(255,255,255,.2);
   color:#fff;font-family:"Trebuchet MS","Avenir Next",system-ui,sans-serif;padding:18px 28px 120px;
   max-height:calc(100vh - 96px);overflow-y:auto} /* adjust 96px to your nav height */
+.modal{--yellow:#FFD500;--line:rgba(255,255,255,.2)} /* the detail card sits outside .play */
 .play *{box-sizing:border-box}
 .sub{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:16px}
 .sub button{flex:1 1 170px;min-height:84px;display:flex;align-items:center;justify-content:center;gap:12px;
-  font-family:inherit;font-weight:800;font-size:26px;color:#fff;background:var(--ink);border:3px solid var(--c);
+  font-family:inherit;font-weight:800;font-size:24px;color:#fff;background:var(--ink);border:3px solid var(--c);
   border-radius:18px;cursor:pointer;backdrop-filter:blur(8px)}
-.sub button .e{font-size:38px}
+.sub button .e{font-size:34px}
 .sub button.on{background:var(--c);color:#111}
 .sub button.surprise{background:var(--yellow);color:#111;border-color:var(--yellow)}
 .filters{background:var(--ink);border:1px solid var(--line);border-radius:16px;padding:10px 16px;margin-bottom:14px;backdrop-filter:blur(8px)}
@@ -51,9 +52,11 @@ permalink: /play/
 .links,.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
 .links a,.acts button{min-height:56px;padding:0 22px;display:inline-flex;align-items:center;border-radius:28px;font-family:inherit;
   font-size:20px;font-weight:700;text-decoration:none;border:2px solid var(--line);color:#fff;background:transparent;cursor:pointer}
-.acts .go{background:var(--yellow);color:#111;border-color:var(--yellow)}
+.acts .go,.links a.go{background:var(--yellow);color:#111;border-color:var(--yellow)}
 .x{position:absolute;top:12px;right:12px;width:64px;height:64px;border-radius:50%;border:0;font-size:30px;cursor:pointer;background:#fff;color:#111;z-index:3}
 @media(max-width:800px){.card{grid-template-columns:1fr}.sub button{font-size:20px;min-height:64px}}
+@media(max-width:1600px){.sub button{flex-basis:calc(25% - 14px)}} /* two even rows of four */
+@media(max-width:700px){.sub{gap:10px}.sub button{flex-basis:calc(50% - 10px);font-size:17px;min-height:54px;gap:8px}.sub button .e{font-size:26px}}
 @media(prefers-reduced-motion:no-preference){.tile{transition:transform .08s}}
 .home{display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
 @media(max-width:700px){.home{grid-template-columns:1fr}}
@@ -102,6 +105,7 @@ permalink: /play/
   const GAMES_CSV = "{{ site.play_games_csv }}"; // optional override; default is /assets/data/board-games.csv
   const GAMES_PHOTO_FOLDER = "{{ site.play_games_photo_folder }}"; // optional Cloudinary folder of box photos named by game slug
   const CLOUD = "{{ site.cloudinary_cloud }}";
+  const ARCADE = "{{ site.play_arcade_url }}"; // the family's own web games; leave blank to hide "Our games"
 </script>
 {% raw %}
 <script>
@@ -282,6 +286,25 @@ const IN = mkAct([
   ["Indoor scavenger hunt", "🔎", "Move", "Find something red, something soft, and something older than you."]
 ]);
 
+/* ---------- Our games (read live from the family-games site, so new ones show up by themselves) ---------- */
+function arcadeItem(title, emoji, about, url, by) {
+  return { id: url, title, emoji, sub: by ? "Made by " + by : "From our arcade", desc: about, thumbs: [], imgs: [], facts: [], play: true,
+    links: [["▶ Play", url]], f: { by: by ? by.split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean) : [] } };
+}
+async function arcadeItems() {
+  const get = async path => { const r = await fetch(new URL(path, ARCADE), { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r; };
+  const text = (card, s) => (card.querySelector(s)?.textContent || "").trim();
+  const lists = await Promise.allSettled([
+    get("kid-games/games.json").then(r => r.json()).then(l => l.map(g =>
+      arcadeItem(g.title, g.emoji, g.about, new URL(`kid-games/${encodeURIComponent(g.slug)}.html`, ARCADE).href, g.by))),
+    get("").then(r => r.text()).then(t => [...new DOMParser().parseFromString(t, "text/html").querySelectorAll("a.card[href$='.html']")].map(a =>
+      arcadeItem(text(a, ".name"), text(a, ".big"), text(a, ".desc"), new URL(a.getAttribute("href"), ARCADE).href)))
+  ]);
+  const ok = lists.filter(l => l.status === "fulfilled");
+  if (!ok.length) throw new Error("arcade");
+  return ok.flatMap(l => l.value);
+}
+
 /* ---------- Categories ---------- */
 const uniq = (items, k) => [...new Set(items.map(i => i.f[k]).filter(Boolean))].sort().map(v => [v, v]);
 const CATS = {
@@ -299,6 +322,9 @@ const CATS = {
              { key: "players", label: "Players", opts: [["2", "2"], ["3", "3"], ["4", "4"], ["5", "5 or more"]] },
              { key: "time", label: "Time", opts: [["Quick", "Quick (30 min or less)"], ["Medium", "Medium"], ["Long", "Long (over an hour)"]] },
              { key: "type", label: "Kind", opts: uniq(it, "type") }] },
+  ...(ARCADE && { arcade: { noun: "games", label: "Our games", emoji: "🎮", color: "#F08A24", items: null, wide: true,
+           load: arcadeItems, fail: "Couldn't load our games. Check the internet connection and try again.",
+           filters: it => [{ key: "by", label: "Made by", opts: [...new Set(it.flatMap(i => i.f.by))].sort().map(v => [v, v]) }] } }),
   indoors: { noun: "ideas", label: "Indoors", emoji: "🛋️", color: "#8E5BD9", items: IN, load: async () => IN,
            filters: it => [{ key: "kind", label: "Kind", opts: uniq(it, "kind") }] },
   out:   { noun: "ideas", label: "Outdoors", emoji: "🌳", color: "var(--green)", items: OUT, load: async () => OUT,
@@ -404,11 +430,11 @@ function openModal(it, pickCat) {
   const f = $("#mf"); f.textContent = "";
   it.facts.filter(Boolean).forEach(([k, v]) => f.append(h("dt", {}, k), h("dd", {}, String(v))));
   const l = $("#ml"); l.textContent = "";
-  it.links.filter(Boolean).forEach(([k, u]) => l.append(h("a", { href: u, target: u.startsWith("http") ? "_blank" : "_self", rel: "noopener" }, k)));
+  it.links.filter(Boolean).forEach(([k, u]) => l.append(h("a", { class: it.play ? "go" : "", href: u, target: u.startsWith("http") ? "_blank" : "_self", rel: "noopener" }, k)));
   const a = $("#ma"); a.textContent = "";
   if (pickCat) {
-    a.append(h("button", { class: "go", onclick: closeModal }, "Let's do it!"),
-             h("button", { onclick: () => { closeModal(); pick(pickCat); } }, "🎲 Pick again"));
+    if (!it.play) a.append(h("button", { class: "go", onclick: closeModal }, "Let's do it!"));
+    a.append(h("button", { onclick: () => { closeModal(); pick(pickCat); } }, "🎲 Pick again"));
   }
   $("#modal").classList.add("open");
 }
@@ -447,7 +473,7 @@ $("#rand").onclick = () => pick(state.cat);
 /* ---------- Boot ---------- */
 state.loaded = Promise.all(Object.entries(CATS).map(async ([id, c]) => {
   try { c.items = await c.load(); }
-  catch (e) { c.items = []; c.error = "Couldn't load this list. Check that the sheet is shared or published to the web."; }
+  catch (e) { c.items = []; c.error = c.fail || "Couldn't load this list. Check that the sheet is shared or published to the web."; }
   if (state.cat === id || state.cat === "home") show(state.cat);
 }));
 addEventListener("hashchange", () => {
