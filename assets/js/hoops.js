@@ -9,11 +9,13 @@ const today = () => Rules.iso(new Date());
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const nice = (d, o = { month: 'short', day: 'numeric' }) => Rules.parse(d).toLocaleDateString('en-US', o);
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage can be off: the page still works until it closes */ } } };
-const old = store.get(UI), learnKid = (() => { try { return localStorage.getItem('learnKid'); } catch { return null; } })();
-let ui = { kid: KIDS[0], tab: 'practice', chart: 'wall', drill: null, shots: [], score: {}, typed: false, skip: 0, day: today(), ...(old?.day === today() ? old : { chart: old?.chart || 'wall' }) };
-if (KIDS.includes(learnKid) && !ui.drill) ui.kid = learnKid;
-if (!KIDS.includes(ui.kid)) ui.kid = KIDS[0]; if (ui.drill && !DRILLS[ui.drill]) ui.drill = null; if (!DRILLS[ui.chart]) ui.chart = 'wall'; if (!TABS[ui.tab]) ui.tab = 'practice'; ui.skip = ui.skip | 0;
-let learn = null, paid = [], db = Rules.read([], []), pending = store.get(PENDING) || [], sending = null, sends = 0;
+const old = store.get(UI), linked = new URLSearchParams(location.search).get('kid');   // the Learn page passes along who was picked there
+let ui = { kid: null, tab: 'practice', chart: 'wall', drill: null, shots: [], score: {}, typed: false, skip: 0, day: today(), ...(old?.day === today() ? old : { chart: old?.chart || 'wall' }) };
+if (ui.drill && !DRILLS[ui.drill] || !KIDS.includes(ui.kid)) ui.drill = null;
+if (!ui.drill) ui.kid = KIDS.includes(linked) ? linked : null;   // nobody is picked until someone taps a name, unless a drill was under way
+if (!DRILLS[ui.chart]) ui.chart = 'wall'; if (!TABS[ui.tab]) ui.tab = 'practice'; ui.skip = ui.skip | 0;
+const LOAD_FAILED = '<section class="card"><h2>Couldn’t load the practice log</h2><p>Check the connection and try again.</p><div class="row" style="margin-top:14px"><button class="go" data-retry>Try again</button></div></section>';
+let failed = false, learn = null, paid = [], db = Rules.read([], []), pending = store.get(PENDING) || [], sending = null, sends = 0;
 let timer = 0, clock = null, audio, toastTimer, undo = null, asked = null;
 const save = () => { ui.day = today(); store.set(UI, ui); };
 const kid = () => db.kids[ui.kid];
@@ -33,7 +35,7 @@ async function load() {
     learn = a.values || []; paid = b.values || []; rebuild();
     if (clock || view.contains(document.activeElement) && document.activeElement.matches('input,select')) return;
     render();
-  } catch (e) { console.error(e); if (!learn) view.innerHTML = '<section class="card"><h2>Couldn’t load the practice log</h2><p>Check the connection and try again.</p><div class="row" style="margin-top:14px"><button class="go" data-retry>Try again</button></div></section>'; }
+  } catch (e) { console.error(e); failed = true; if (!learn) render(); }
 }
 // A score is kept on this device until the Sheet has it. Sending one twice is harmless: the page counts each timestamp once.
 function send(row) { pending.push(row); store.set(PENDING, pending); rebuild(); flush(); }
@@ -132,8 +134,9 @@ const cam = () => `<p class="small" style="margin-top:16px">Want it counted for 
 
 function render(focus) {
   $('kids').innerHTML = KIDS.map(k => `<button data-kid="${k}" aria-pressed="${k === ui.kid}"><img src="${BASE}/assets/img/alebrijes/${k.toLowerCase()}.svg" alt=""><b>${k}</b></button>`).join('');
-  $('tabs').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ''}>${n}</button>`).join('');
-  if (!learn) return;
+  $('tabs').innerHTML = !ui.kid ? '' : Object.entries(TABS).map(([k, n]) => `<button data-tab="${k}"${k === ui.tab ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+  if (!ui.kid) { view.innerHTML = '<section class="card"><h2>Who’s practicing?</h2><p>Tap your name to start.</p></section>'; return; }
+  if (!learn) { view.innerHTML = failed ? LOAD_FAILED : '<p>Loading…</p>'; return; }
   view.innerHTML = pages[ui.tab]();
   if (ui.tab === 'stats') trend();
   if (focus) { view.focus({ preventScroll: true }); root.scrollTo(0, 0); }
@@ -187,7 +190,7 @@ function startClock() {
 
 root.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
-  if ('retry' in s) { view.innerHTML = '<p>Loading…</p>'; load(); }
+  if ('retry' in s) { failed = false; render(); load(); }
   else if (s.kid) { if (s.kid !== ui.kid) { leave(); ui.kid = s.kid; ui.skip = 0; } render(); }
   else if (s.tab) { leave(); ui.tab = s.tab; render(true); }
   else if (s.drill) { ui.drill = s.drill; ui.score = {}; ui.typed = false; render(true); }

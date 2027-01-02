@@ -47,12 +47,14 @@ permalink: /learn/
 .learn .stars button{background:none;border:0;font-size:36px;opacity:.3;padding:2px 6px}
 .learn .stars button.on{opacity:1}
 .learn select{font:inherit;font-size:20px;padding:8px;border-radius:10px;min-height:48px}
-@media(max-width:700px){.learn{padding:14px 14px 120px}.learn .bar{grid-template-columns:120px 1fr 52px}}
+@media(max-width:700px){.learn{padding:14px 14px 120px}.learn .kids{flex-wrap:wrap}.learn .kids button{padding:0 16px;font-size:20px}.learn .bar{grid-template-columns:120px 1fr 52px}}
 @media(prefers-reduced-motion:reduce){.learn *{transition:none!important}}
 </style>
 
 <div class="learn" id="learn">
   <div class="head"><h1>🎓 Learn</h1><div class="kids" id="kids"></div></div>
+  <section class="panel" id="who"><h2>Who's learning?</h2><p class="msg">Tap your name to see your quests and activities.</p></section>
+  <div id="main" hidden>
   <section class="panel">
     <h2>Today's Quest</h2>
     <div class="row">
@@ -68,6 +70,7 @@ permalink: /learn/
     <div class="row" id="cats"></div>
     <div class="grid" id="grid"></div>
   </section>
+  </div>
   <dialog id="dlg"></dialog>
 </div>
 
@@ -82,8 +85,7 @@ permalink: /learn/
 
   const $=s=>document.querySelector("#learn "+s);
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-  let lib=[],log=[],kid=ls.get("learnKid")||"Asa",cat="",maxMin=0,current=null,rating=0;
+  let lib=[],log=[],kid="",loaded=false,cat="",maxMin=0,current=null,rating=0;
 
   function proxyURL(rawPath,qi){let u=PROXY_BASE+"?path="+encodeURIComponent(rawPath)+"&pin="+encodeURIComponent(window.familyPin);if(qi)u+="&qi="+encodeURIComponent(qi);return u}
   async function readTab(tab){const r=await fetch(proxyURL(`/${SHEET_ID}/values/${tab}!A:Z`));if(!r.ok)throw new Error(tab+" "+r.status);return (await r.json()).values||[]}
@@ -136,7 +138,7 @@ permalink: /learn/
 
   function tile(r,cls,label){return `<button class="${cls}" data-id="${esc(r.id)}">${label?`<div class="lbl">${label}</div>`:""}<div class="ic">${esc(r.icon||emoji(r.category))}</div>${cls==="tile"?`<div class="t">${esc(r.title)}<small>${esc(r.minutes)} min · ${esc(r.type)}</small></div>`:`<div class="tt">${esc(r.title)}</div><small>${esc(r.minutes)} min · ${esc(r.type)}</small>`}</button>`}
   function renderKids(){
-    $("#kids").innerHTML=["Asa","Bowden","Together"].map(k=>`<button class="${k===kid?"on":""}" data-k="${k}">${k}</button>`).join("");
+    $("#kids").innerHTML=["Asa","Bowden","Together"].map(k=>`<button class="${k===kid?"on":""}" aria-pressed="${k===kid}" data-k="${k}">${k}</button>`).join("");
     $("#times").innerHTML=[[0,"Any time"],[15,"15 min or less"],[30,"30 min or less"]].map(([m,t])=>`<button class="chip ${m===maxMin?"on":""}" data-m="${m}">${t}</button>`).join("");
   }
   function renderCats(){$("#cats").innerHTML=`<button class="chip ${cat===""?"on":""}" data-c="">All</button>`+catList().map(c=>`<button class="chip ${c===cat?"on":""}" data-c="${esc(c)}">${emoji(c)} ${esc(c)}</button>`).join("")}
@@ -147,7 +149,8 @@ permalink: /learn/
     $("#prog").innerHTML=cs.map(c=>`<div class="bar"><div>${emoji(c)} ${esc(c)}</div><div class="tr"><i style="width:${Math.round((wk[c]||0)/max*100)}%"></i></div><div>${wk[c]||0}m</div></div>`).join("")+
       `<div class="hint">${tot?tot+" minutes this week. ":"Nothing logged yet this week. "}${zero.length&&tot?"Not visited yet: "+zero.map(esc).join(", ")+".":""}</div>`;
   }
-  const renderAll=()=>{renderKids();renderCats();renderGrid();renderProg()};
+  // Nobody is picked until someone taps a name, so the page starts with only the names.
+  const renderAll=()=>{renderKids();$("#who").hidden=!!kid;$("#main").hidden=!kid;if(!kid||!loaded)return;renderCats();renderGrid();renderProg()};
 
   function quest(){
     const p=pool(),out=[],taken=new Set(),w=weight();
@@ -161,10 +164,10 @@ permalink: /learn/
   }
 
   function open(r){
-    current=r;rating=0;const href=r.url?(r.url.startsWith("/")?BASE+r.url:r.url):"";
+    current=r;rating=0;const hoops=r.url==="/hoops/",href=r.url?(r.url.startsWith("/")?BASE+r.url:r.url)+(hoops&&kid!=="Together"?"?kid="+kid:""):"";
     const act=href?`<a class="link" href="${esc(href)}" target="_blank" rel="noopener">Open it</a>`:
       same(r.type,"app")?`<p class="desc">Open the <b>${esc(r.title)}</b> app on your Chromebook.</p>`:`<p class="desc">Go do it, then come back and tap I did it.</p>`;
-    const logsItself=r.url==="/hoops/";   // Hoops Practice adds its own LearningLog rows, so don't log it twice
+    const logsItself=hoops;   // Hoops Practice adds its own LearningLog rows, so don't log it twice
     const opts=[5,10,15,20,25,30,45,60].map(m=>`<option ${m===(+r.minutes||15)?"selected":""}>${m}</option>`).join("");
     $("#dlg").innerHTML=`<div class="ic">${esc(r.icon||emoji(r.category))}</div><h2>${esc(r.title)}</h2>
       <div class="meta">${esc(r.category)} · ${esc(r.type)} · about ${esc(r.minutes)} min · ${esc(r.mode)}</div>
@@ -184,7 +187,7 @@ permalink: /learn/
 
   document.addEventListener("click",e=>{
     const b=e.target.closest("#learn button");if(!b)return;const d=b.dataset;
-    if(d.k){kid=d.k;ls.set("learnKid",kid);if(!catList().includes(cat))cat="";$("#quest").innerHTML="";renderAll()}
+    if(d.k){kid=d.k;if(!catList().includes(cat))cat="";$("#quest").innerHTML="";renderAll()}
     else if(d.m!==undefined){maxMin=+d.m;renderKids();renderGrid()}
     else if(d.c!==undefined){cat=d.c;renderCats();renderGrid()}
     else if(d.id){const r=lib.find(x=>x.id===d.id);if(r)open(r)}
@@ -194,7 +197,7 @@ permalink: /learn/
     else if(b.id==="close")$("#dlg").close();
     else if(d.n){rating=+d.n;document.querySelectorAll("#stars button").forEach(s=>s.classList.toggle("on",+s.dataset.n<=rating))}
   });
-  renderKids();
-  load().then(ok=>{if(ok)renderAll()});
+  renderAll();
+  load().then(ok=>{loaded=ok;if(ok)renderAll()});
 })();
 </script>

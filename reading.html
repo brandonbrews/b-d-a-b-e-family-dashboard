@@ -257,7 +257,7 @@ permalink: /reading/
 
   let syncStatus = ""; // shown as a small line under the title
 
-  let activeKid = KIDS[0].key;
+  let activeKid = null; // nobody is picked until someone taps a name
   let state = {}; // { [kidKey]: { entries, category, selectedBook, customTitle, doubleCount, error } }
   KIDS.forEach((k) => {
     let entries = [];
@@ -424,7 +424,20 @@ permalink: /reading/
     return { labels, target, actual, currentWeek };
   }
 
+  const kidTabs = () => KIDS.map((k) => `<button class="rt-tab ${k.key === activeKid ? "active" : ""}" aria-pressed="${k.key === activeKid}" data-kid="${k.key}">${k.label}</button>`).join("");
+  const wireTabs = (el) => el.querySelectorAll(".rt-tab").forEach((btn) => btn.addEventListener("click", () => { activeKid = btn.dataset.kid; render(); }));
+
+  function renderPicker() {
+    const el = document.getElementById("reading-app");
+    el.innerHTML = `
+      <div class="rt-tabs">${kidTabs()}</div>
+      <div class="rt-serif" style="font-size:26px;font-weight:700;letter-spacing:-0.01em;">40 Book Challenge</div>
+      <div style="font-size:18px;margin-top:10px;">Who's reading? Tap your name to see your books.</div>`;
+    wireTabs(el);
+  }
+
   function render() {
+    if (!activeKid) { renderPicker(); return; }
     const kid = KIDS.find((k) => k.key === activeKid);
     const s = state[activeKid];
     const totalRead = countedTotal(kid, s.entries);
@@ -458,7 +471,7 @@ permalink: /reading/
     const el = document.getElementById("reading-app");
     el.innerHTML = `
       <div class="rt-tabs">
-        ${KIDS.map((k) => `<button class="rt-tab ${k.key === activeKid ? "active" : ""}" data-kid="${k.key}">${k.label}</button>`).join("")}
+        ${kidTabs()}
       </div>
       <div style="margin-bottom:1.25rem;">
         <div class="rt-serif" style="font-size:26px;font-weight:700;letter-spacing:-0.01em;">40 Book Challenge</div>
@@ -528,7 +541,7 @@ permalink: /reading/
     `;
 
     // wire events
-    el.querySelectorAll(".rt-tab").forEach((btn) => btn.addEventListener("click", () => { activeKid = btn.dataset.kid; render(); }));
+    wireTabs(el);
     el.querySelector("#rt-category").addEventListener("change", (e) => {
       s.category = e.target.value;
       s.selectedBook = ((kid.menu[s.category] || [])[0]) || OTHER;
