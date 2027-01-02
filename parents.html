@@ -102,6 +102,15 @@ title: Parents
   #pb-hoops label { flex: 1 1 200px; }
   #pb-hoops input { width: 96px; min-height: 44px; border-radius: 10px; border: 1px solid #45A29E; background: #0B0C10; color: #fff; font-size: 1rem; text-align: center; }
 
+  /* ── Arcade games ── */
+  #pb-arcade li { list-style: none; display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid rgba(255,255,255,0.15); }
+  #pb-arcade li > span { flex: 1; color: #fff; }
+  #pb-arcade small { display: block; color: #C5C6C7; font-size: 0.85rem; }
+  #pb-arcade li.off > span { opacity: 0.55; text-decoration: line-through; }
+  #pb-arcade li button { min-width: 84px; min-height: 44px; border-radius: 12px; font-size: 1rem; font-weight: 700; border: 1px solid rgba(255,255,255,0.25); background: none; color: #C5C6C7; }
+  #pb-arcade li.off button { border-color: rgba(102,252,241,0.4); background: rgba(102,252,241,0.08); color: #66FCF1; }
+  #pb-arcade button:disabled { opacity: 0.4; }
+
   #pb-lock-now {
     display: block; margin: 18px auto 8px; min-height: 44px; padding: 0 24px; border-radius: 30px;
     background: none; border: 1px solid rgba(255,255,255,0.25); color: #C5C6C7; font-size: 0.95rem;
@@ -145,6 +154,14 @@ title: Parents
       <div class="pb-links"><a class="pb-wide" href="{{ site.baseurl }}/meals/#parents">Approve meal requests</a></div>
     </section>
     {% endif %}
+    {% if site.play_arcade_url %}
+    <section id="pb-arcade" class="pb-card">
+      <h2>🎮 Arcade games</h2>
+      <p id="pb-arcade-note" class="pb-note" role="status" style="margin: 0 0 8px">Loading…</p>
+      <ul id="pb-arcade-list"></ul>
+      <div class="pb-links" style="margin-top: 10px"><a class="pb-wide" href="{{ site.play_arcade_url }}" target="_blank" rel="noopener">Open the arcade</a></div>
+    </section>
+    {% endif %}
     <section id="pb-hoops" class="pb-card" hidden>
       <h2>🏀 Hoops milestones</h2>
       <ul id="pb-hoops-list"></ul>
@@ -155,6 +172,7 @@ title: Parents
   </div>
 </div>
 
+<script src="{{ site.baseurl }}/assets/js/arcade.js?v={{ site.time | date: '%s' }}"></script>
 <script src="{{ site.baseurl }}/assets/js/hoops-rules.js?v={{ site.time | date: '%s' }}"></script>
 <script>
 (function () {
@@ -235,6 +253,7 @@ title: Parents
     buildReasons();
     loadKids();
     loadHoops();
+    if ($('pb-arcade')) loadArcade();
   }
 
   /* ── Sheet access, through the same proxy as the Chores page ── */
@@ -504,6 +523,52 @@ title: Parents
       return 'Target saved.';
     });
   });
+
+  /* ── Arcade games: hide one from the arcade and the Play page, or bring it back. The game's file is never touched. ── */
+  var ARCADE_NOTE = 'Hide a game to take it off the arcade and the Play page. You can bring it back any time.';
+  var games = [], hiddenGames = [];
+
+  async function loadArcade() {
+    try {
+      var got = await Promise.all([Arcade.games('{{ site.play_arcade_url }}'), Arcade.hidden()]);
+      games = got[0]; hiddenGames = got[1];
+      drawArcade();
+      $('pb-arcade-note').textContent = ARCADE_NOTE;
+    } catch (e) {
+      console.error(e);
+      $('pb-arcade-note').textContent = 'Couldn’t load the games. Reopen this page to try again.';
+    }
+  }
+
+  function drawArcade() {
+    var list = $('pb-arcade-list');
+    list.textContent = '';
+    games.forEach(function (g) {
+      var off = hiddenGames.includes(g.id), li = document.createElement('li'), name = document.createElement('span'), b = document.createElement('button');
+      li.className = off ? 'off' : '';
+      name.textContent = g.emoji + ' ' + g.title;
+      if (g.by) { var by = document.createElement('small'); by.textContent = 'by ' + g.by; name.appendChild(by); }
+      b.type = 'button'; b.textContent = off ? 'Show' : 'Hide';
+      b.setAttribute('aria-label', b.textContent + ' ' + g.title);
+      b.addEventListener('click', function () { toggleGame(g); });
+      li.append(name, b);
+      list.appendChild(li);
+    });
+  }
+
+  async function toggleGame(g) {
+    var hide = !hiddenGames.includes(g.id), text;
+    $('pb-arcade-list').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    $('pb-arcade-note').textContent = 'Saving…';
+    waiting++;
+    try {
+      hiddenGames = await Arcade.saveHidden(hide ? hiddenGames.concat(g.id) : hiddenGames.filter(function (id) { return id !== g.id; }), window.familyPin);
+      text = g.title + (hide ? ' is hidden.' : ' is back.') + ' Other devices catch up in about a minute.';
+    } catch (e) { console.error(e); text = 'That didn’t save. Please try again.'; }
+    waiting--;
+    drawArcade();
+    $('pb-arcade-note').textContent = text;
+  }
 
   /* Don't let someone leave with a tap still saving */
   window.addEventListener('beforeunload', function (e) { if (waiting) e.preventDefault(); });

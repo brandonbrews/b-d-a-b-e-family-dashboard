@@ -99,6 +99,7 @@ permalink: /play/
   </div>
 </div>
 
+<script src="{{ site.baseurl }}/assets/js/arcade.js?v={{ site.time | date: '%s' }}"></script>
 <script>
   const BASE = "{{ site.baseurl }}";
   const LEGO_CSV = "{{ site.play_lego_csv }}";   // optional: published-to-web CSV URL of the "Lego Sets" tab
@@ -286,23 +287,12 @@ const IN = mkAct([
   ["Indoor scavenger hunt", "🔎", "Move", "Find something red, something soft, and something older than you."]
 ]);
 
-/* ---------- Our games (read live from the family-games site, so new ones show up by themselves) ---------- */
-function arcadeItem(title, emoji, about, url, by) {
-  return { id: url, title, emoji, sub: by ? "Made by " + by : "From our arcade", desc: about, thumbs: [], imgs: [], facts: [], play: true,
-    links: [["▶ Play", url]], f: { by: by ? by.split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean) : [] } };
-}
+/* ---------- Our games (from the family arcade, see assets/js/arcade.js) ---------- */
 async function arcadeItems() {
-  const get = async path => { const r = await fetch(new URL(path, ARCADE), { cache: "no-cache" }); if (!r.ok) throw new Error(r.status); return r; };
-  const text = (card, s) => (card.querySelector(s)?.textContent || "").trim();
-  const lists = await Promise.allSettled([
-    get("kid-games/games.json").then(r => r.json()).then(l => l.map(g =>
-      arcadeItem(g.title, g.emoji, g.about, new URL(`kid-games/${encodeURIComponent(g.slug)}.html`, ARCADE).href, g.by))),
-    get("").then(r => r.text()).then(t => [...new DOMParser().parseFromString(t, "text/html").querySelectorAll("a.card[href$='.html']")].map(a =>
-      arcadeItem(text(a, ".name"), text(a, ".big"), text(a, ".desc"), new URL(a.getAttribute("href"), ARCADE).href)))
-  ]);
-  const ok = lists.filter(l => l.status === "fulfilled");
-  if (!ok.length) throw new Error("arcade");
-  return ok.flatMap(l => l.value);
+  const [games, hidden] = await Promise.all([Arcade.games(ARCADE), Arcade.hidden().catch(() => [])]);
+  return games.filter(g => !hidden.includes(g.id)).map(g => ({
+    id: g.url, title: g.title, emoji: g.emoji, sub: g.by ? "Made by " + g.by : "From our arcade", desc: g.about, thumbs: [], imgs: [], facts: [], play: true,
+    links: [["▶ Play", g.url]], f: { by: g.by ? g.by.split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean) : [] } }));
 }
 
 /* ---------- Categories ---------- */
